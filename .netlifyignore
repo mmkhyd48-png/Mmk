@@ -10,3 +10,4 @@ docs/
 .env*
 .dev.vars*
 data/
+mobile/

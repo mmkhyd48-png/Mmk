@@ -1,0 +1,181 @@
+import assert from 'node:assert/strict';
+import { readFile, readdir } from 'node:fs/promises';
+import { DatabaseSync } from 'node:sqlite';
+import { test } from 'node:test';
+import { build } from 'esbuild';
+import { chromium } from 'playwright-core';
+import { preview } from '../scripts/preview.mjs';
+
+const repo = new URL('../../', import.meta.url);
+const dist = new URL('../dist/', import.meta.url);
+const read = (name) => readFile(new URL(name, dist), 'utf8');
+const username = 'mobile-ci-owner';
+const password = 'MMK test-only rivers and cottages 642!';
+const bootstrap = 'local-mobile-tests-do-not-deploy-this-example';
+
+async function startBackend() {
+  const sqlite = new DatabaseSync(':memory:');
+  const migrations = JSON.parse(await readFile(new URL('drizzle/meta/_journal.json', repo)));
+  for (const { tag } of migrations.entries) sqlite.exec(await readFile(new URL('drizzle/' + tag + '.sql', repo), 'utf8'));
+  class Statement {
+    constructor(sql, args = []) { this.sql = sql; this.args = args; }
+    bind(...args) { return new Statement(this.sql, args); }
+    async first() { return sqlite.prepare(this.sql).get(...this.args) ?? null; }
+    async all() { return { results: sqlite.prepare(this.sql).all(...this.args) }; }
+    async run() {
+      const { changes } = sqlite.prepare(this.sql).run(...this.args);
+      return { success: true, meta: { changes } };
+    }
+  }
+  globalThis.__mmkMobileTestEnv = {
+    STORE_OWNER_BOOTSTRAP_SECRET: bootstrap,
+    STORE_LIVE_ENABLED: 'false',
+    DB: {
+      prepare: (sql) => new Statement(sql),
+      async batch(statements) {
+        sqlite.exec('BEGIN');
+        try {
+          const results = [];
+          for (const statement of statements) results.push(await statement.run());
+          sqlite.exec('COMMIT');
+          return results;
+        } catch (error) {
+          sqlite.exec('ROLLBACK');
+          throw error;
+        }
+      },
+    },
+  };
+  const backend = await build({
+    entryPoints: [new URL('lib/store-api.ts', repo).pathname],
+    bundle: true, write: false, platform: 'node', format: 'esm',
+    plugins: [{
+      name: 'test-runtime',
+      setup(builder) {
+        builder.onResolve({ filter: /^cloudflare:workers$/ }, () => ({ path: 'workers', namespace: 'mmk-test' }));
+        builder.onLoad({ filter: /.*/, namespace: 'mmk-test' }, () => ({
+          contents: 'export const env = globalThis.__mmkMobileTestEnv;',
+        }));
+      },
+    }],
+  });
+  const { handle } = await import('data:text/javascript;base64,' + Buffer.from(backend.outputFiles[0].contents).toString('base64'));
+  const server = await preview((request) => {
+    const { pathname } = new URL(request.url);
+    if (pathname === '/catalogues/gmagic-oct-2026.pdf') {
+      return readFile(new URL('public' + pathname, repo)).then((bytes) =>
+        new Response(bytes, { headers: { 'Content-Type': 'application/pdf' } }));
+    }
+    return handle(request);
+  }, 0);
+  const origin = 'http://localhost:' + server.address().port;
+  const owner = await fetch(origin + '/api/admin/auth/bootstrap-owner', {
+    method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password, name: 'MMK Test Owner', secret: bootstrap }),
+  });
+  assert.equal(owner.status, 200, await owner.text());
+  return { origin, close: () => { server.close(); sqlite.close(); delete globalThis.__mmkMobileTestEnv; } };
+}
+
+test('mobile bundle packs published source items, catalogue assets and protected shells', async () => {
+  const source = JSON.parse(await readFile(new URL('catalogue.json', repo)));
+  const snapshot = JSON.parse(await read('offline-catalogue.json'));
+  assert.deepEqual(snapshot.products, source.filter((product) => !product.draft && !product.archived));
+  assert.equal(snapshot.payments.enabled, false);
+  assert.equal(snapshot.catalogues.length, 8);
+  for (const { image } of snapshot.products) assert.ok((await readFile(new URL('.' + image, dist))).byteLength > 0);
+  assert.doesNotMatch(await read('index.html'), /<iframe|https?:\/\/mmkenterprises\.in[^;]*<script/i);
+  assert.match(await read('manager.js'), /X-MMK-CSRF/);
+  assert.match(await read('quote-pdf.js'), /MMKMobile\.shareBlob/);
+  assert.deepEqual((await readdir(new URL('shells/', dist))).sort(), ['activate.html', 'home.html', 'login.html', 'manager.html', 'page.html']);
+});
+
+test('bundled storefront and staff workflows use the existing server', { timeout: 60000 }, async (t) => {
+  const backend = await startBackend();
+  t.after(backend.close);
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH || undefined,
+    args: ['--no-sandbox'],
+  });
+  t.after(() => browser.close());
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+
+  await page.goto(backend.origin + '/?no3d=1');
+  await page.locator('.product-card').first().waitFor();
+  assert.equal(await page.locator('.product-card').count(), 24);
+  await page.getByRole('navigation', { name: 'App navigation' }).getByText('Catalogue').click();
+  await page.locator('#search').fill('GM 8059');
+  await page.locator('.product-card').first().waitFor();
+  assert.match(await page.locator('.product-card').first().innerText(), /8059/);
+  const detail = page.locator('.product-card a[href^="/products/"]').first();
+  await detail.click();
+  await page.locator('#main h1').waitFor();
+  assert.equal(await page.locator('#heroFan').count(), 0);
+  assert.match(await page.locator('#main').innerText(), /on request/i);
+
+  await page.goto(backend.origin + '/?no3d=1#studio');
+  await page.locator('#builderLight').waitFor();
+  await page.waitForFunction(() => !document.querySelector('#builderAdd').disabled);
+  await page.locator('#builderAdd').click();
+  await page.waitForFunction(() => Number(document.querySelector('#cartCount').textContent) === 2);
+  await page.getByRole('navigation', { name: 'App navigation' }).getByText('Bag').click();
+  assert.ok(await page.locator('#cartOverlay').isVisible());
+  assert.doesNotMatch(await page.locator('#cartContents').innerText(), /pay now|proceed to checkout/i);
+  await page.locator('#closeCart').click();
+  await page.getByRole('navigation', { name: 'App navigation' }).getByText('More').click();
+  await page.getByRole('button', { name: 'Quick Quote Builder', exact: true }).click();
+  assert.ok(await page.locator('#infoDialog').isVisible());
+
+  await page.goto(backend.origin + '/catalogues');
+  await page.locator('#main a[href^="/catalogues/gmagic"]').first().click();
+  await page.getByText('Ready to view or share.').waitFor();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+
+  await page.goto(backend.origin + '/admin');
+  await page.waitForURL('**/admin/login');
+  assert.equal(await page.locator('#workspaceContent').count(), 0);
+  await page.locator('#loginForm [name="username"]').fill(username);
+  await page.locator('#loginPassword').fill(password);
+  await page.locator('#loginForm button[type="submit"]').click();
+  await page.waitForURL('**/admin');
+  await page.locator('#workspaceContent').waitFor();
+  await page.locator('#sidebarToggle').click();
+  await page.locator('[data-section="quotes"]').click();
+  await page.locator('#qAddCustomBtn').click();
+  await page.locator('#qItemsBody [data-qf="section"]').fill('Living room');
+  await page.locator('#qItemsBody [data-qf="name"]').fill('Custom wiring');
+  await page.locator('#qItemsBody [data-qf="rate"]').fill('100');
+  await page.locator('#qGstMode').selectOption('add');
+  await page.locator('#qExtraDiscount').fill('10');
+  await page.locator('#qCustomerName').fill('Local Test Customer');
+  const savedResponse = page.waitForResponse((response) => response.url().endsWith('/api/admin/quotes') && response.request().method() === 'POST');
+  await page.locator('#qSaveBtn').click();
+  const { quote } = await (await savedResponse).json();
+  assert.equal(quote.data.items[0].section, 'Living room');
+  assert.equal(quote.total_paise, 10800);
+  await page.waitForFunction(() => document.querySelector('#qBadgeNumber').textContent !== 'New Draft');
+  const downloadPending = page.waitForEvent('download');
+  await page.locator('#qDownloadPdfBtn').click();
+  const download = await downloadPending;
+  const pdf = await readFile(await download.path());
+  assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
+  await page.locator('#qReviseBtn').click();
+  await page.waitForFunction(() => document.querySelector('#qBadgeVersion').textContent === 'v2');
+  assert.deepEqual(errors, []);
+});
+
+test('cold offline launch loads the repository catalogue', { timeout: 30000 }, async (t) => {
+  const server = await preview(undefined, 0);
+  t.after(() => server.close());
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox'] });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 768, height: 1024 } });
+  await page.goto('http://localhost:' + server.address().port + '/?no3d=1');
+  await page.getByText('Offline catalogue · stock and prices may change').waitFor();
+  await page.locator('.product-card').first().waitFor();
+  assert.equal(await page.locator('.product-card').count(), 24);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+});

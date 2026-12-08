@@ -168,3 +168,18 @@ node --test tests/*.test.mjs
 # 4. Apply Drizzle migrations to Turso (requires TURSO_DATABASE_URL & TURSO_AUTH_TOKEN)
 node scripts/apply-turso-migrations.mjs
 ```
+
+## Android and iOS app
+
+The Capacitor app lives in [mobile](mobile/README.md). It packages the showroom, switch studio, bag and Store Manager from this repository. It connects to the existing Netlify backend. The website and app share the live catalogue, but device guest bags and order histories follow their individual sessions.
+
+From the repository root, build Android first:
+
+```sh
+pnpm install --frozen-lockfile
+cd mobile
+npm ci
+npm run android:debug
+```
+
+The debug APK is written to `mobile/android/app/build/outputs/apk/debug/app-debug.apk`. Android requires JDK 21 and Android SDK 36. The [mobile build guide](mobile/README.md) covers testing, the signed Android App Bundle and the macOS Xcode archive and IPA export.

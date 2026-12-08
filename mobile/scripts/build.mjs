@@ -1,0 +1,88 @@
+import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
+import { BUILTIN_CATALOGUES } from '../../lib/catalogue-docs.mjs';
+
+const mobile = new URL('../', import.meta.url);
+const repo = new URL('../', mobile);
+const out = new URL('dist/', mobile);
+const read = (path) => readFile(new URL(path, repo), 'utf8');
+const write = (path, content) => writeFile(new URL(path, out), content);
+const replaceOnce = (source, from, to) => {
+  if (source.split(from).length !== 2) throw new Error(`Shared source changed near: ${from}`);
+  return source.replace(from, to);
+};
+await rm(out, { recursive: true, force: true });
+await mkdir(new URL('shells/', out), { recursive: true });
+
+const files = [
+  'assets', 'fonts', 'vendor', 'favicon.svg', 'fan-poster.svg', 'table-poster.svg',
+  'store.css', 'theme.css', 'atelier.css', 'switch-builder.css',
+  'switch-builder.js', 'switch-builder-model.js', 'scene.js', 'manager.css',
+  'website-editor.js',
+];
+await Promise.all(files.map((file) =>
+  cp(new URL('public/' + file, repo), new URL(file, out), { recursive: true }),
+));
+
+await write('atelier.js', replaceOnce(await read('public/atelier.js'), 'new URL(link.href,location.origin)', 'new URL(link.href,location.href)'));
+const store = await read('app/store.html');
+await write('shells/home.html', store);
+await write('shells/page.html', store.replace(
+  /<!--HOME_START-->[\s\S]*?<!--HOME_END-->/,
+  '<section class="page-section mobile-skeleton" aria-label="Loading page"><div></div><div></div><div></div></section>',
+));
+await write('shells/manager.html',
+  (await read('app/admin/admin.html')).replace('{{OWNER_SIGNOUT}}', '/admin/login'));
+const auth = (await read('app/admin/auth.html')).replace('{{OWNER_ENTRY}}', '');
+await write('shells/login.html', auth.replace('{{MODE}}', 'login'));
+await write('shells/activate.html', auth.replace('{{MODE}}', 'activate'));
+
+for (const name of ['store', 'manager', 'manager-auth']) {
+  let source = replaceOnce(await read(`public/${name}.js`), 'await fetch(path,', 'await window.MMKMobile.fetch(path,');
+  if (name === 'store') {
+    source = replaceOnce(source, "body > #whatsapp'", "body > #whatsapp,body > .mobile-top,body > .mobile-tabs'");
+    source = replaceOnce(source, "$('#cartCount').textContent=n;", "$('#cartCount').textContent=n;window.MMKMobile.updateBagCount(n);");
+    source = replaceOnce(source, 'function renderHome(){', 'function renderHome(){\n if(window.MMKMobile.offlineCatalogue) document.body.dataset.offlineCatalogue="true";');
+    source = replaceOnce(source, "const module=await import('/scene.js?v=from-below-1');", "await window.MMKMobile.whenVisible($('#heroFan'));const module=await import('/scene.js?v=from-below-1');");
+  }
+  if (name === 'manager') {
+    source = source.replaceAll('navigator.clipboard.writeText(', 'window.MMKMobile.copy(');
+    source = replaceOnce(source, 'function downloadQuotePdf({deliveryOnly=false}={}){', 'async function downloadQuotePdf({deliveryOnly=false}={}){');
+    source = replaceOnce(source, '  window.MMKQuotePDF.download({', '  try { await window.MMKQuotePDF.download({');
+    source = replaceOnce(source, "  toast('PDF downloaded.');", '  } catch (error) { toast(error.message); }');
+    source = replaceOnce(source, '  window.print();', '  void downloadQuotePdf(opts);');
+  }
+  await write(`${name}.js`, source);
+}
+let pdf = await read('public/quote-pdf.js');
+pdf = replaceOnce(pdf, "      const url = URL.createObjectURL(blob);\n      const a = document.createElement('a');\n", '');
+pdf = replaceOnce(pdf, `      a.href = url;
+      a.download = \`\${safeNum}\${cfg.deliveryOnly ? '-DeliverySlip' : ''}.pdf\`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);`,
+  "      return window.MMKMobile.shareBlob(blob, safeNum + (cfg.deliveryOnly ? '-DeliverySlip' : '') + '.pdf');");
+await write('quote-pdf.js', pdf);
+
+const products = JSON.parse(await read('catalogue.json'))
+  .filter((product) => !product.draft && !product.archived);
+const business = JSON.parse(await read('business.json'));
+await write('offline-catalogue.json', JSON.stringify({
+  products,
+  business,
+  catalogues: BUILTIN_CATALOGUES,
+  payments: { enabled: false, mode: 'disabled', liveReady: false },
+}));
+
+await cp(new URL('src/index.html', mobile), new URL('index.html', out));
+await cp(new URL('src/mobile.css', mobile), new URL('mobile.css', out));
+await build({
+  entryPoints: [fileURLToPath(new URL('src/app.ts', mobile))],
+  bundle: true,
+  format: 'esm',
+  target: ['safari16', 'chrome110'],
+  outfile: fileURLToPath(new URL('app.js', out)),
+  minify: true,
+});

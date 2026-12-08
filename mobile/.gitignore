@@ -1,0 +1,13 @@
+node_modules/
+dist/
+artifacts/
+*.jks
+*.keystore
+*.ipa
+*.aab
+*.apk
+*.p12
+*.mobileprovision
+google-services.json
+
+.kotlin/
