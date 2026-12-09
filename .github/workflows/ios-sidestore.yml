@@ -1,0 +1,58 @@
+name: Build iOS IPA for SideStore
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/native-mobile]
+    paths:
+      - .github/workflows/ios-sidestore.yml
+      - mobile/**
+      - app/**
+      - public/**
+      - lib/**
+      - catalogue.json
+      - business.json
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - name: Build and sync web assets
+        working-directory: mobile
+        run: |
+          npm ci
+          npm run build
+          npx --no-install cap sync ios
+      - name: Archive for a physical iOS device
+        working-directory: mobile
+        run: |
+          xcodebuild -version
+          xcodebuild -project ios/App/App.xcodeproj -scheme App \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/MMK.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive
+      - name: Package the unsigned IPA
+        run: |
+          app="$RUNNER_TEMP/MMK.xcarchive/Products/Applications/App.app"
+          test -f "$app/Info.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")" = in.mmkenterprises.app
+          mkdir -p "$RUNNER_TEMP/mmk-ipa/Payload"
+          ditto "$app" "$RUNNER_TEMP/mmk-ipa/Payload/App.app"
+          cd "$RUNNER_TEMP/mmk-ipa"
+          /usr/bin/zip -qry "$RUNNER_TEMP/MMK-Enterprises-unsigned.ipa" Payload
+          /usr/bin/unzip -tq "$RUNNER_TEMP/MMK-Enterprises-unsigned.ipa"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MMK-Enterprises-SideStore
+          path: ${{ runner.temp }}/MMK-Enterprises-unsigned.ipa
+          if-no-files-found: error
