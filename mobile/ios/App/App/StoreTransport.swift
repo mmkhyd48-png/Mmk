@@ -20,7 +20,7 @@ private final class NoRedirects: NSObject, URLSessionTaskDelegate, @unchecked Se
 final class StoreTransport: CAPPlugin, CAPBridgedPlugin {
     let identifier = "StoreTransport"
     let jsName = "StoreTransport"
-    let pluginMethods = [CAPPluginMethod(name: "request", returnType: CAPPluginReturnPromise)]
+    let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "request", returnType: CAPPluginReturnPromise)]
 
     private static let origin = "https://mmkenterprises.in"
     private lazy var session: URLSession = {
