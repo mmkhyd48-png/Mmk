@@ -47,13 +47,13 @@ export function attachProductPhotoSearch() {
   const drop = document.getElementById('photoDrop');
   if (!dialog || !upload || !drop) return;
   const panel = document.createElement('details');
-  panel.className = 'form-details';
+  panel.className = 'form-details mobile-editor-tool';
   panel.innerHTML = '<summary>Find a product photo online</summary>' +
     '<p>Look for a manufacturer or supplier photo you have permission to use. Check the model and colour before adding it.</p>' +
     '<button type="button" class="secondary" data-search>Search product photos</button>' +
     '<label>Direct image link<input type="url" data-url placeholder="https://…" maxlength="2048" inputmode="url"></label>' +
     '<button type="button" class="secondary" data-preview>Preview photo</button>' +
-    '<p role="status"></p><img hidden alt="Photo to review" style="display:block;max-width:100%;max-height:240px;object-fit:contain">' +
+    '<p role="status"></p><img hidden alt="Photo to review" class="mobile-photo-preview">' +
     '<button type="button" class="secondary" data-add hidden>Add this photo</button>';
   drop.before(panel);
 

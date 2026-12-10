@@ -144,7 +144,8 @@ function addNavigation(kind: string) {
     link.href = tab.href;
     if (tab.name === 'Bag') link.dataset.mobileBag = '';
     if (tab.name === 'More') link.dataset.mobileMore = '';
-    link.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + tab.icon + '</svg><span>' + tab.name + '</span>';
+    link.innerHTML = '<span class="mobile-tab-icon"><svg viewBox="0 0 24 24" aria-hidden="true">' +
+      tab.icon + '</svg></span><span class="mobile-tab-label">' + tab.name + '</span>';
     if (tab.name === 'Bag') {
       const badge = document.createElement('span');
       badge.className = 'mobile-bag-count';
@@ -158,24 +159,31 @@ function addNavigation(kind: string) {
   const more = document.createElement('dialog');
   more.className = 'mobile-more';
   more.setAttribute('aria-labelledby', 'moreTitle');
-  more.innerHTML = '<div><h2 id="moreTitle">MMK Enterprises</h2><button data-dismiss aria-label="Close menu">×</button></div>' +
+  more.innerHTML = '<header class="mobile-more-header"><h2 id="moreTitle">More</h2>' +
+    '<button data-dismiss aria-label="Close menu">×</button></header>' +
+    '<section class="mobile-menu-group" aria-label="Shopping">' +
     '<button data-mobile-quote>Quick Quote Builder</button><a href="/catalogues">Supplier catalogues</a>' +
-    '<a href="/#categories">Product categories</a><a href="/orders">Order history</a><a href="/contact">Contact &amp; support</a><a href="/about">About MMK</a>' +
-    '<button data-mobile-share>Share MMK Enterprises</button><a href="/admin#products">Owner &amp; staff sign-in</a>';
+    '<a href="/#categories">Product categories</a><a href="/orders">Order history</a></section>' +
+    '<section class="mobile-menu-group" aria-label="Support">' +
+    '<a href="/contact">Contact &amp; support</a><a href="/about">About MMK</a>' +
+    '<button data-mobile-share>Share MMK Enterprises</button></section>' +
+    '<section class="mobile-menu-group" aria-label="Store management and app updates">' +
+    '<a href="/admin#products" class="mobile-owner-link">Owner &amp; staff sign-in</a></section>';
   more.querySelector('[data-dismiss]')!.addEventListener('click', () => more.close());
-  if (Capacitor.getPlatform() === 'android') addAndroidUpdates(more);
+  if (Capacitor.getPlatform() === 'android') addAndroidUpdates(more.lastElementChild!);
   document.body.append(more);
 }
 
 const androidUpdateFeed = 'https://raw.githubusercontent.com/mmkhyd48-png/Mmk/mobile-downloads/android-update.json';
 const androidDownload = 'https://github.com/mmkhyd48-png/Mmk/raw/refs/heads/mobile-downloads/MMK-Enterprises-debug.apk';
 
-function addAndroidUpdates(menu: HTMLDialogElement) {
+function addAndroidUpdates(menu: Element) {
   const check = document.createElement('button');
   check.type = 'button';
   check.textContent = 'Check for updates';
   const status = document.createElement('p');
   status.setAttribute('role', 'status');
+  status.className = 'mobile-update-status';
   status.hidden = true;
   const download = document.createElement('a');
   download.href = androidDownload;
@@ -220,7 +228,7 @@ function updateTabs() {
     location.hash === '#studio' ? 'Studio' : location.hash === '#collection' ? 'Catalogue' : 'Showroom'
     : location.pathname.startsWith('/products/') || location.pathname === '/catalogues' ? 'Catalogue' : 'More';
   for (const link of document.querySelectorAll('.mobile-tabs a')) {
-    if (link.querySelector('span')?.textContent === current) link.setAttribute('aria-current', 'page');
+    if (link.querySelector('.mobile-tab-label')?.textContent === current) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
   const back = document.querySelector<HTMLButtonElement>('.mobile-back');

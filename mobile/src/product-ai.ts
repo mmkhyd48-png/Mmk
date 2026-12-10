@@ -15,7 +15,7 @@ export function attachProductAssistant() {
   const section = description?.closest('.adv-only');
   if (!dialog || !description || !section) return;
   const panel = document.createElement('details');
-  panel.className = 'form-details';
+  panel.className = 'form-details mobile-editor-tool';
   panel.innerHTML = '<summary>On-device product assistant</summary>' +
     '<p>Draft a description from the product details you entered. First use downloads a model of about 181 MB. Later drafts can run offline while the model stays cached.</p>' +
     '<label>Supplier details<textarea data-supplier rows="5" maxlength="4000" ' +
