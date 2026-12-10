@@ -45,6 +45,10 @@ On Android, sign in as the owner, open a product in **Products**, then expand **
 
 First use downloads about 181 MB of model weights over HTTPS. The app uses [SmolLM2-135M-Instruct ONNX](https://huggingface.co/onnx-community/SmolLM2-135M-Instruct-ONNX) with a pinned revision and runs it inside an Android WebView worker using ONNX Runtime Web. The model can generate offline while its files remain in the device cache. Saving the product requires a connection to the store.
 
+### Product photos from the web
+
+In the Android owner editor, open **Find a product photo online**. Search using the product name, brand and model, then copy a direct HTTPS link to a manufacturer or supplier image you have permission to use. Preview the photo and confirm the model and colour before choosing **Add this photo**. If the image host blocks direct imports, save the photo in the browser and pick it from **Add photos**. The existing upload and product save flows apply.
+
 ## iOS
 
 Build on macOS with Xcode 26 or later and the iOS SDK. The app deployment target is iOS 16.4. From `mobile/`:

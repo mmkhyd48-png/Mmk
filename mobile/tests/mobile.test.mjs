@@ -30,6 +30,7 @@ async function startBackend() {
   globalThis.__mmkMobileTestEnv = {
     STORE_OWNER_BOOTSTRAP_SECRET: bootstrap,
     STORE_LIVE_ENABLED: 'false',
+    BUCKET: { async put() {} },
     DB: {
       prepare: (sql) => new Statement(sql),
       async batch(statements) {
@@ -145,6 +146,26 @@ test('bundled storefront and staff workflows use the existing server', { timeout
   await page.locator('[data-panel="products"]').waitFor();
   await page.locator('[data-panel="products"] [data-new-product]').first().click();
   await page.locator('#pName').fill('Mobile owner test product');
+  const photoModule = await build({
+    entryPoints: [new URL('../src/product-photo.ts', import.meta.url).pathname],
+    bundle: true, write: false, format: 'iife', globalName: 'MMKPhotoTest',
+  });
+  await page.route('**/photo-test.js', (route) => route.fulfill({
+    contentType: 'text/javascript', body: photoModule.outputFiles[0].text,
+  }));
+  await page.addScriptTag({ url: backend.origin + '/photo-test.js' });
+  await page.evaluate(() => window.MMKPhotoTest.attachProductPhotoSearch());
+  const photo = await readFile(new URL('public/assets/p0.jpg', repo));
+  await page.route('https://example.com/catalogue-photo.jpg', (route) => route.fulfill({
+    contentType: 'image/jpeg', headers: { 'Access-Control-Allow-Origin': '*' }, body: photo,
+  }));
+  await page.getByText('Find a product photo online').click();
+  await page.getByLabel('Direct image link').fill('https://example.com/catalogue-photo.jpg');
+  await page.getByRole('button', { name: 'Preview photo' }).click();
+  await page.getByRole('img', { name: 'Photo to review' }).waitFor();
+  assert.equal(await page.locator('#photoList .photo-cell').count(), 0);
+  await page.getByRole('button', { name: 'Add this photo' }).click();
+  await page.locator('#photoList .photo-cell').waitFor();
   await page.locator('#saveDraft').click();
   await page.getByText('Draft saved. It is hidden from the shop.').waitFor();
   await page.locator('#productSearch').fill('Mobile owner test product');

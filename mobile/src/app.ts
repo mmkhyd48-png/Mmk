@@ -366,6 +366,8 @@ async function mount() {
   if (showProductAssistant) {
     const { attachProductAssistant } = await import('./product-ai');
     attachProductAssistant();
+    const { attachProductPhotoSearch } = await import('./product-photo');
+    attachProductPhotoSearch();
   }
   if (action === 'bag') document.getElementById('openCart')?.click();
   if (pendingDocument) void showDocument(pendingDocument);
