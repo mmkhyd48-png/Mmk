@@ -35,7 +35,9 @@ await write('shells/page.html', store.replace(
 await write('shells/manager.html',
   (await read('app/admin/admin.html')).replace('{{OWNER_SIGNOUT}}', '/admin/login'));
 const auth = (await read('app/admin/auth.html')).replace('{{OWNER_ENTRY}}', '');
-await write('shells/login.html', auth.replace('{{MODE}}', 'login'));
+await write('shells/login.html', auth.replace('{{MODE}}', 'login')
+  .replace('<h2>Welcome back.</h2><p>Sign in with your store username and password.</p>',
+    '<h2>Owner &amp; staff sign-in</h2><p>Use your store username and password to add products, edit prices and manage stock.</p>'));
 await write('shells/activate.html', auth.replace('{{MODE}}', 'activate'));
 
 for (const name of ['store', 'manager', 'manager-auth']) {
@@ -45,6 +47,11 @@ for (const name of ['store', 'manager', 'manager-auth']) {
     source = replaceOnce(source, "$('#cartCount').textContent=n;", "$('#cartCount').textContent=n;window.MMKMobile.updateBagCount(n);");
     source = replaceOnce(source, 'function renderHome(){', 'function renderHome(){\n if(window.MMKMobile.offlineCatalogue) document.body.dataset.offlineCatalogue="true";');
     source = replaceOnce(source, "const module=await import('/scene.js?v=from-below-1');", "await window.MMKMobile.whenVisible($('#heroFan'));const module=await import('/scene.js?v=from-below-1');");
+  }
+  if (name === 'manager-auth') {
+    const login = "await request('/api/admin/auth/login',{username:data.get('username'),password:data.get('password')});form.reset();";
+    source = replaceOnce(source, login + "location.replace('/admin')",
+      login + "location.replace(location.hash === '#products' ? '/admin#products' : '/admin')");
   }
   if (name === 'manager') {
     source = source.replaceAll('navigator.clipboard.writeText(', 'window.MMKMobile.copy(');

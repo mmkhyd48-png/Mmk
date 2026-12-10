@@ -134,14 +134,24 @@ test('bundled storefront and staff workflows use the existing server', { timeout
   await page.getByText('Ready to view or share.').waitFor();
   await page.getByRole('button', { name: 'Close', exact: true }).click();
 
-  await page.goto(backend.origin + '/admin');
-  await page.waitForURL('**/admin/login');
+  await page.getByRole('navigation', { name: 'App navigation' }).getByText('More').click();
+  await page.getByRole('link', { name: 'Owner & staff sign-in' }).click();
+  await page.waitForURL('**/admin/login#products');
   assert.equal(await page.locator('#workspaceContent').count(), 0);
   await page.locator('#loginForm [name="username"]').fill(username);
   await page.locator('#loginPassword').fill(password);
   await page.locator('#loginForm button[type="submit"]').click();
-  await page.waitForURL('**/admin');
-  await page.locator('#workspaceContent').waitFor();
+  await page.waitForURL('**/admin#products');
+  await page.locator('[data-panel="products"]').waitFor();
+  await page.locator('[data-panel="products"] [data-new-product]').first().click();
+  await page.locator('#pName').fill('Mobile owner test product');
+  await page.locator('#saveDraft').click();
+  await page.getByText('Draft saved. It is hidden from the shop.').waitFor();
+  await page.locator('#productSearch').fill('Mobile owner test product');
+  await page.locator('#productRows [data-edit]').first().click();
+  await page.locator('#pName').fill('Mobile owner test product updated');
+  await page.locator('#saveDraft').click();
+  await page.locator('#productRows').getByText('Mobile owner test product updated').waitFor();
   await page.locator('#sidebarToggle').click();
   await page.locator('[data-section="quotes"]').click();
   await page.locator('#qAddCustomBtn').click();

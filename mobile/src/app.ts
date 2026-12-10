@@ -118,7 +118,7 @@ const tabs = [
 function addNavigation(kind: string) {
   const top = document.createElement('div');
   top.className = 'mobile-top';
-  const title = kind === 'manager' ? 'Store Manager' : kind === 'login' || kind === 'activate' ? 'Staff access' : 'MMK Enterprises';
+  const title = kind === 'manager' ? 'Store Manager' : kind === 'login' || kind === 'activate' ? 'Owner & staff access' : 'MMK Enterprises';
   top.innerHTML = '<button class="mobile-back" aria-label="Go back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>' +
     '<img src="/favicon.svg" alt="" width="32" height="32"><strong>' + title + '</strong>';
   top.querySelector('button')!.addEventListener('click', goBack);
@@ -161,7 +161,7 @@ function addNavigation(kind: string) {
   more.innerHTML = '<div><h2 id="moreTitle">MMK Enterprises</h2><button data-dismiss aria-label="Close menu">×</button></div>' +
     '<button data-mobile-quote>Quick Quote Builder</button><a href="/catalogues">Supplier catalogues</a>' +
     '<a href="/#categories">Product categories</a><a href="/orders">Order history</a><a href="/contact">Contact &amp; support</a><a href="/about">About MMK</a>' +
-    '<button data-mobile-share>Share MMK Enterprises</button><a href="/admin">Staff sign-in</a>';
+    '<button data-mobile-share>Share MMK Enterprises</button><a href="/admin#products">Owner &amp; staff sign-in</a>';
   more.querySelector('[data-dismiss]')!.addEventListener('click', () => more.close());
   document.body.append(more);
 }
@@ -264,7 +264,7 @@ async function mount() {
   let kind = path === '/' ? 'home' : 'page';
   if (path === '/admin') {
     const response = await nativeRequest('/api/admin/auth/me');
-    if (response.status === 401 || response.status === 403) { location.replace('/admin/login'); return; }
+    if (response.status === 401 || response.status === 403) { location.replace(location.hash === '#products' ? '/admin/login#products' : '/admin/login'); return; }
     if (!response.ok) throw new Error('Could not verify staff access. Check your connection and try again.');
     acceptStaffSession(response);
     kind = 'manager';
