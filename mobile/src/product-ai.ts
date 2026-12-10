@@ -1,3 +1,5 @@
+import { readSupplierDetails } from './supplier-details';
+
 const productFields = [
   ['pName', 'Name'],
   ['pBrand', 'Brand'],
@@ -16,6 +18,9 @@ export function attachProductAssistant() {
   panel.className = 'form-details';
   panel.innerHTML = '<summary>On-device product assistant</summary>' +
     '<p>Draft a description from the product details you entered. First use downloads a model of about 181 MB. Later drafts can run offline while the model stays cached.</p>' +
+    '<label>Supplier details<textarea data-supplier rows="5" maxlength="4000" ' +
+    'placeholder="Product name: Desk fan&#10;Brand: MMK&#10;Category: Fans&#10;Model: DF12&#10;Features: Three speeds"></textarea></label>' +
+    '<button type="button" class="secondary" data-fill>Fill fields and draft</button> ' +
     '<button type="button" class="secondary" data-draft>Draft description</button> ' +
     '<button type="button" class="secondary" data-cancel hidden>Cancel</button>' +
     '<p role="status"></p>' +
@@ -23,18 +28,20 @@ export function attachProductAssistant() {
     '<button type="button" class="secondary" data-apply hidden>Use reviewed description</button>';
   section.before(panel);
 
+  const supplier = panel.querySelector<HTMLTextAreaElement>('[data-supplier]')!;
+  const fill = panel.querySelector<HTMLButtonElement>('[data-fill]')!;
   const draftButton = panel.querySelector<HTMLButtonElement>('[data-draft]')!;
   const cancel = panel.querySelector<HTMLButtonElement>('[data-cancel]')!;
   const apply = panel.querySelector<HTMLButtonElement>('[data-apply]')!;
-  const review = panel.querySelector<HTMLLabelElement>('label')!;
-  const output = panel.querySelector<HTMLTextAreaElement>('textarea')!;
+  const review = panel.querySelector<HTMLLabelElement>('label[hidden]')!;
+  const output = review.querySelector<HTMLTextAreaElement>('textarea')!;
   const status = panel.querySelector('[role="status"]')!;
   let worker: Worker | undefined;
 
   const stop = () => {
     worker?.terminate();
     worker = undefined;
-    draftButton.disabled = false;
+    draftButton.disabled = fill.disabled = false;
     cancel.hidden = true;
   };
   cancel.addEventListener('click', () => {
@@ -44,9 +51,32 @@ export function attachProductAssistant() {
   dialog.addEventListener('close', () => {
     stop();
     panel.open = false;
-    output.value = '';
+    output.value = supplier.value = '';
     review.hidden = apply.hidden = true;
     status.textContent = '';
+  });
+
+  fill.addEventListener('click', () => {
+    const fields = readSupplierDetails(supplier.value);
+    let filled = 0;
+    for (const [id, value] of fields) {
+      const field = document.getElementById(id);
+      if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) || field.value.trim()) continue;
+      field.value = value.slice(0, field.maxLength);
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      filled++;
+    }
+    if (!filled) {
+      status.textContent = fields.size
+        ? 'The matching fields already have values. You can still draft a description.'
+        : 'Paste the supplier details with labels such as Product name, Brand, Category, Model or Features.';
+      return;
+    }
+    if (!document.querySelector<HTMLInputElement>('#pName')?.value.trim()) {
+      status.textContent = 'Product fields filled. Add a product name to generate a description.';
+      return;
+    }
+    draftButton.click();
   });
 
   draftButton.addEventListener('click', () => {
@@ -59,7 +89,7 @@ export function attachProductAssistant() {
       return value ? [label + ': ' + value.slice(0, 240)] : [];
     });
     review.hidden = apply.hidden = true;
-    draftButton.disabled = true;
+    draftButton.disabled = fill.disabled = true;
     cancel.hidden = false;
     status.textContent = 'Starting the on-device assistant…';
     try {
