@@ -33,6 +33,12 @@ The project sets Android 8.0 (API 26) as its minimum SDK. Use a device with an u
 
 For a Play Store bundle, set `MMK_ANDROID_KEYSTORE` to the absolute path of the upload keystore. Supply `MMK_ANDROID_STORE_PASSWORD`, `MMK_ANDROID_KEY_ALIAS` and `MMK_ANDROID_KEY_PASSWORD` through the local shell or CI secret store. Run `npm run android:bundle`. The signed AAB is written to `android/app/build/outputs/bundle/release/app-release.aab`. With all four variables unset, the AAB is unsigned. Increment `versionCode` in `android/app/build.gradle` before publishing a new release.
 
+### Updates for the GitHub APK
+
+Android users can open **More → Check for updates**. When a newer build is available, **Download Android update** opens the GitHub download. Android asks the user to confirm installation.
+
+Publish the signed `MMK-Enterprises-debug.apk` and `android-update.json` together on the `mobile-downloads` branch in `mmkhyd48-png/Mmk`. Set the JSON file's `versionCode` to the APK's integer Android version code. Keep the application ID and signing key the same for in-place upgrades.
+
 ## iOS
 
 Build on macOS with Xcode 26 or later and the iOS SDK. The app deployment target is iOS 16.4. From `mobile/`:

@@ -1,4 +1,4 @@
-import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
+import { Capacitor, CapacitorHttp, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { AppLauncher } from '@capacitor/app-launcher';
 import { Browser } from '@capacitor/browser';
@@ -163,7 +163,56 @@ function addNavigation(kind: string) {
     '<a href="/#categories">Product categories</a><a href="/orders">Order history</a><a href="/contact">Contact &amp; support</a><a href="/about">About MMK</a>' +
     '<button data-mobile-share>Share MMK Enterprises</button><a href="/admin#products">Owner &amp; staff sign-in</a>';
   more.querySelector('[data-dismiss]')!.addEventListener('click', () => more.close());
+  if (Capacitor.getPlatform() === 'android') addAndroidUpdates(more);
   document.body.append(more);
+}
+
+const androidUpdateFeed = 'https://raw.githubusercontent.com/mmkhyd48-png/Mmk/mobile-downloads/android-update.json';
+const androidDownload = 'https://github.com/mmkhyd48-png/Mmk/raw/refs/heads/mobile-downloads/MMK-Enterprises-debug.apk';
+
+function addAndroidUpdates(menu: HTMLDialogElement) {
+  const check = document.createElement('button');
+  check.type = 'button';
+  check.textContent = 'Check for updates';
+  const status = document.createElement('p');
+  status.setAttribute('role', 'status');
+  status.hidden = true;
+  const download = document.createElement('a');
+  download.href = androidDownload;
+  download.textContent = 'Download Android update';
+  download.hidden = true;
+  menu.append(check, status, download);
+
+  check.addEventListener('click', async () => {
+    check.disabled = true;
+    download.hidden = true;
+    status.hidden = false;
+    status.textContent = 'Checking for updates…';
+    try {
+      const installed = Number((await App.getInfo()).build);
+      const response = await CapacitorHttp.get({
+        url: androidUpdateFeed,
+        responseType: 'json',
+        headers: { 'Cache-Control': 'no-cache' },
+        connectTimeout: 10000,
+        readTimeout: 10000,
+        disableRedirects: true,
+      });
+      const latest = response.data?.versionCode;
+      if (response.status !== 200 || !Number.isSafeInteger(latest) || latest < 1 ||
+          !Number.isSafeInteger(installed) || installed < 1) {
+        throw new Error('Invalid Android update information');
+      }
+      download.hidden = latest <= installed;
+      status.textContent = download.hidden
+        ? 'MMK Enterprises is up to date.'
+        : 'An update is available. Open the downloaded APK to confirm installation.';
+    } catch {
+      status.textContent = 'Could not check for updates. Check your connection and try again.';
+    } finally {
+      check.disabled = false;
+    }
+  });
 }
 
 function updateTabs() {
