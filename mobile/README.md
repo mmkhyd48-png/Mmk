@@ -9,7 +9,7 @@ Use Node.js 22.13 or newer and install the pinned root and mobile dependencies.
 ```sh
 pnpm install --frozen-lockfile
 cd mobile
-npm ci
+ONNXRUNTIME_NODE_INSTALL_CUDA=skip npm ci
 npm run build
 npx playwright-core install chromium
 npm test
@@ -38,6 +38,12 @@ For a Play Store bundle, set `MMK_ANDROID_KEYSTORE` to the absolute path of the 
 Android users can open **More → Check for updates**. When a newer build is available, **Download Android update** opens the GitHub download. Android asks the user to confirm installation.
 
 Publish the signed `MMK-Enterprises-debug.apk` and `android-update.json` together on the `mobile-downloads` branch in `mmkhyd48-png/Mmk`. Set the JSON file's `versionCode` to the APK's integer Android version code. Keep the application ID and signing key the same for in-place upgrades.
+
+### On-device product drafts
+
+On Android, sign in as the owner, open a product in **Products**, then expand **On-device product assistant**. Enter the product facts before selecting **Draft description**. Review and edit the text, then apply it to the editor and save the product separately.
+
+First use downloads about 181 MB of model weights over HTTPS. The app uses [SmolLM2-135M-Instruct ONNX](https://huggingface.co/onnx-community/SmolLM2-135M-Instruct-ONNX) with a pinned revision and runs it inside an Android WebView worker using ONNX Runtime Web. The model can generate offline while its files remain in the device cache. Saving the product requires a connection to the store.
 
 ## iOS
 

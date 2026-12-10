@@ -311,10 +311,15 @@ async function mount() {
   const path = location.pathname;
   if (!localPage(path)) { location.replace('/'); return; }
   let kind = path === '/' ? 'home' : 'page';
+  let showProductAssistant = false;
   if (path === '/admin') {
     const response = await nativeRequest('/api/admin/auth/me');
     if (response.status === 401 || response.status === 403) { location.replace(location.hash === '#products' ? '/admin/login#products' : '/admin/login'); return; }
     if (!response.ok) throw new Error('Could not verify staff access. Check your connection and try again.');
+    if (Capacitor.getPlatform() === 'android') {
+      const session = await response.clone().json();
+      showProductAssistant = session.user?.role === 'owner';
+    }
     acceptStaffSession(response);
     kind = 'manager';
   } else if (path === '/admin/login') kind = 'login';
@@ -357,6 +362,10 @@ async function mount() {
       element.onerror = () => reject(new Error('Could not load this page.'));
       document.body.append(element);
     });
+  }
+  if (showProductAssistant) {
+    const { attachProductAssistant } = await import('./product-ai');
+    attachProductAssistant();
   }
   if (action === 'bag') document.getElementById('openCart')?.click();
   if (pendingDocument) void showDocument(pendingDocument);

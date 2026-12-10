@@ -178,7 +178,7 @@ From the repository root, build Android first:
 ```sh
 pnpm install --frozen-lockfile
 cd mobile
-npm ci
+ONNXRUNTIME_NODE_INSTALL_CUDA=skip npm ci
 npm run android:debug
 ```
 

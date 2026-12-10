@@ -5,6 +5,7 @@ import { BUILTIN_CATALOGUES } from '../../lib/catalogue-docs.mjs';
 
 const mobile = new URL('../', import.meta.url);
 const repo = new URL('../', mobile);
+const enableProductAi = process.env.MMK_PRODUCT_AI !== '0';
 const out = new URL('dist/', mobile);
 const read = (path) => readFile(new URL(path, repo), 'utf8');
 const write = (path, content) => writeFile(new URL(path, out), content);
@@ -93,3 +94,21 @@ await build({
   outfile: fileURLToPath(new URL('app.js', out)),
   minify: true,
 });
+
+if (enableProductAi) {
+  await mkdir(new URL('local-ai-runtime/', out));
+  await cp(new URL('licenses/onnxruntime.txt', mobile), new URL('local-ai-runtime/onnxruntime-license.txt', out));
+  await cp(new URL('node_modules/@huggingface/transformers/LICENSE', mobile), new URL('local-ai-runtime/transformers-license.txt', out));
+  for (const file of ['ort-wasm-simd-threaded.jsep.mjs', 'ort-wasm-simd-threaded.jsep.wasm']) {
+    await cp(new URL('node_modules/onnxruntime-web/dist/' + file, mobile), new URL('local-ai-runtime/' + file, out));
+  }
+  await build({
+    entryPoints: [fileURLToPath(new URL('src/product-ai-worker.ts', mobile))],
+    outfile: fileURLToPath(new URL('product-ai-worker.js', out)),
+    bundle: true,
+    platform: 'browser',
+    format: 'esm',
+    target: 'chrome110',
+    minify: true,
+  });
+}

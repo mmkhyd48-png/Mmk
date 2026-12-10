@@ -33,7 +33,7 @@ jobs:
         working-directory: mobile
         run: |
           npm ci
-          npm run build
+          MMK_PRODUCT_AI=0 npm run build
           npx --no-install cap sync ios
       - name: Archive for a physical iOS device
         working-directory: mobile
