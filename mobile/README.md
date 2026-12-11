@@ -41,7 +41,7 @@ Publish the signed `MMK-Enterprises-debug.apk` and `android-update.json` togethe
 
 ### On-device product drafts
 
-On Android, sign in as the owner, open a product in **Products**, then expand **On-device product assistant**. Paste labelled supplier details and choose **Fill fields and draft** to fill empty product fields and generate a description. For details already entered in the editor, choose **Draft description**. Review and edit the text, then apply it to the editor and save the product separately.
+On Android, sign in as the owner and open **Product Assistant** in the Store Manager menu. Select a product or keep **New product**, paste labelled supplier details, and choose **Draft description**. Choose **Continue to product editor** to transfer the details and reviewed draft. Review and edit the text, then apply it to the editor and save the product separately.
 
 First use downloads about 181 MB of model weights over HTTPS. The app uses [SmolLM2-135M-Instruct ONNX](https://huggingface.co/onnx-community/SmolLM2-135M-Instruct-ONNX) with a pinned revision and runs it inside an Android WebView worker using ONNX Runtime Web. The model can generate offline while its files remain in the device cache. Saving the product requires a connection to the store.
 

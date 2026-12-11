@@ -153,8 +153,22 @@ test('bundled storefront and staff workflows use the existing server', { timeout
   await page.locator('[data-panel="products"]').waitFor();
   assert.equal(await page.locator('html').getAttribute('data-appearance'), 'dark');
   assert.equal(await page.locator('.manager-topbar').evaluate((el) => getComputedStyle(el).backgroundColor), 'rgb(29, 41, 52)');
-  await page.locator('[data-panel="products"] [data-new-product]').first().click();
-  await page.locator('#pName').fill('Mobile owner test product');
+  const assistantModule = await build({
+    entryPoints: [new URL('../src/product-ai.ts', import.meta.url).pathname],
+    bundle: true, write: false, format: 'iife', globalName: 'MMKAssistantTest',
+  });
+  await page.route('**/assistant-test.js', (route) => route.fulfill({
+    contentType: 'text/javascript', body: assistantModule.outputFiles[0].text,
+  }));
+  await page.addScriptTag({ url: backend.origin + '/assistant-test.js' });
+  await page.evaluate(() => window.MMKAssistantTest.attachProductAssistant());
+  await page.locator('#sidebarToggle').click();
+  await page.getByRole('button', { name: 'Product Assistant' }).click();
+  await page.getByLabel('Supplier details').fill('Product name: Mobile owner test product\nBrand: MMK');
+  await page.getByRole('button', { name: 'Continue to product editor' }).click();
+  assert.equal(await page.locator('#pName').inputValue(), 'Mobile owner test product');
+  assert.equal(await page.locator('#pBrand').inputValue(), 'MMK');
+  assert.equal(await page.locator('#productDialog [data-supplier]').count(), 0);
   const photoModule = await build({
     entryPoints: [new URL('../src/product-photo.ts', import.meta.url).pathname],
     bundle: true, write: false, format: 'iife', globalName: 'MMKPhotoTest',
@@ -177,6 +191,8 @@ test('bundled storefront and staff workflows use the existing server', { timeout
   await page.locator('#photoList .photo-cell').waitFor();
   await page.locator('#saveDraft').click();
   await page.getByText('Draft saved. It is hidden from the shop.').waitFor();
+  await page.locator('#sidebarToggle').click();
+  await page.locator('#sidebar [data-section="products"]').click();
   await page.locator('#productSearch').fill('Mobile owner test product');
   await page.locator('#productRows [data-edit]').first().click();
   await page.locator('#pName').fill('Mobile owner test product updated');

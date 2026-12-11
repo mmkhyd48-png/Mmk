@@ -398,3 +398,6 @@ body[data-mobile-page="manager"] .mobile-editor-tool {
 :root[data-appearance="dark"] body[data-mobile-page] :is(.mobile-editor-tool summary, .auth-card label, .auth-card h2 + p, #productRows td) {
   color: #dbe4ee;
 }
+
+[data-panel="assistant"] { max-width: 720px; }
+[data-panel="assistant"] label { display: grid; gap: 6px; margin-block: 14px; }

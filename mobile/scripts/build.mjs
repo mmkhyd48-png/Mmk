@@ -55,6 +55,16 @@ for (const name of ['store', 'manager', 'manager-auth']) {
       login + "location.replace(location.hash === '#products' ? '/admin#products' : '/admin')");
   }
   if (name === 'manager') {
+    source = replaceOnce(source, 'const labels={', "const labels={assistant:'Product Assistant',");
+    source = replaceOnce(source, "if(!labels[name])name='overview';",
+      "if(!labels[name]||name==='assistant'&&(auth?.user.role!=='owner'||!$('[data-panel=assistant]')))name='overview';");
+    source = replaceOnce(source, 'currentSection=name;',
+      "const leavingAssistant=currentSection==='assistant'&&name!=='assistant';currentSection=name;" +
+      "if(leavingAssistant)document.dispatchEvent(new Event('mmk:assistant-hide'));" +
+      "if(name==='assistant')document.dispatchEvent(new Event('mmk:assistant-show'));");
+    source = replaceOnce(source, '}init();',
+      "}window.MMKProductEditor={products:()=>auth?.user.role==='owner'?products:[],open:async id=>{if(auth?.user.role!=='owner'||(id!==null&&!products.some(product=>product.id===id)))return false;await openProduct(id);return $('#productDialog').open}};init();");
+
     source = source.replaceAll('navigator.clipboard.writeText(', 'window.MMKMobile.copy(');
     source = replaceOnce(source, 'function downloadQuotePdf({deliveryOnly=false}={}){', 'async function downloadQuotePdf({deliveryOnly=false}={}){');
     source = replaceOnce(source, '  window.MMKQuotePDF.download({', '  try { await window.MMKQuotePDF.download({');

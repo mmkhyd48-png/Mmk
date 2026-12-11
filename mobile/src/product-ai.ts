@@ -1,35 +1,59 @@
 import { readSupplierDetails } from './supplier-details';
 
-const productFields = [
-  ['pName', 'Name'],
-  ['pBrand', 'Brand'],
-  ['pCategory', 'Category'],
-  ['pCode', 'Model'],
-  ['pFeatures', 'Features'],
-  ['pDescription', 'Existing description'],
-] as const;
+type Product = {
+  id: number;
+  name: string;
+  brand?: string;
+  category?: string;
+  catalogueCode?: string;
+  features?: string[];
+  description?: string;
+};
+type ProductEditor = {
+  products(): Product[];
+  open(id: number | null): Promise<boolean>;
+};
+
+function productFacts(product: Product | undefined): Map<string, string> {
+  return new Map(Object.entries({
+    pName: product?.name ?? '',
+    pBrand: product?.brand ?? '',
+    pCategory: product?.category ?? '',
+    pCode: product?.catalogueCode ?? '',
+    pFeatures: product?.features?.join('\n') ?? '',
+    pDescription: product?.description ?? '',
+  }));
+}
 
 export function attachProductAssistant() {
-  const dialog = document.querySelector<HTMLDialogElement>('#productDialog');
-  const description = document.querySelector<HTMLTextAreaElement>('#pDescription');
-  const section = description?.closest('.adv-only');
-  if (!dialog || !description || !section) return;
-  const panel = document.createElement('details');
-  panel.className = 'form-details mobile-editor-tool';
-  panel.innerHTML = '<summary>On-device product assistant</summary>' +
-    '<p>Draft a description from the product details you entered. First use downloads a model of about 181 MB. Later drafts can run offline while the model stays cached.</p>' +
-    '<label>Supplier details<textarea data-supplier rows="5" maxlength="4000" ' +
+  const productsButton = document.querySelector('#sidebar [data-section="products"]');
+  const workspace = document.getElementById('workspaceContent');
+  if (!productsButton || !workspace) return;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.dataset.section = 'assistant';
+  button.textContent = 'Product Assistant';
+  productsButton.after(button);
+
+  const panel = document.createElement('section');
+  panel.dataset.panel = 'assistant';
+  panel.className = 'surface mobile-editor-tool';
+  panel.hidden = true;
+  panel.innerHTML = '<h2>Product Assistant</h2>' +
+    '<p>Draft a description on this device. First use downloads about 181 MB.</p>' +
+    '<label>Product<select data-product><option value="">New product</option></select></label>' +
+    '<label>Supplier details<textarea data-supplier rows="6" maxlength="4000" ' +
     'placeholder="Product name: Desk fan&#10;Brand: MMK&#10;Category: Fans&#10;Model: DF12&#10;Features: Three speeds"></textarea></label>' +
-    '<button type="button" class="secondary" data-fill>Fill fields and draft</button> ' +
     '<button type="button" class="secondary" data-draft>Draft description</button> ' +
-    '<button type="button" class="secondary" data-cancel hidden>Cancel</button>' +
+    '<button type="button" class="secondary" data-cancel hidden>Cancel draft</button>' +
     '<p role="status"></p>' +
     '<label hidden>Review and correct the AI draft<textarea rows="4" maxlength="2000"></textarea></label>' +
-    '<button type="button" class="secondary" data-apply hidden>Use reviewed description</button>';
-  section.before(panel);
+    '<button type="button" class="primary" data-apply>Continue to product editor</button>';
+  workspace.append(panel);
 
+  const manager = () => (window as Window & { MMKProductEditor?: ProductEditor }).MMKProductEditor;
+  const picker = panel.querySelector<HTMLSelectElement>('[data-product]')!;
   const supplier = panel.querySelector<HTMLTextAreaElement>('[data-supplier]')!;
-  const fill = panel.querySelector<HTMLButtonElement>('[data-fill]')!;
   const draftButton = panel.querySelector<HTMLButtonElement>('[data-draft]')!;
   const cancel = panel.querySelector<HTMLButtonElement>('[data-cancel]')!;
   const apply = panel.querySelector<HTMLButtonElement>('[data-apply]')!;
@@ -41,91 +65,107 @@ export function attachProductAssistant() {
   const stop = () => {
     worker?.terminate();
     worker = undefined;
-    draftButton.disabled = fill.disabled = false;
+    draftButton.disabled = apply.disabled = false;
     cancel.hidden = true;
   };
-  cancel.addEventListener('click', () => {
-    stop();
-    status.textContent = 'Draft cancelled.';
-  });
-  dialog.addEventListener('close', () => {
-    stop();
-    panel.open = false;
-    output.value = supplier.value = '';
-    review.hidden = apply.hidden = true;
-    status.textContent = '';
-  });
 
-  fill.addEventListener('click', () => {
-    const fields = readSupplierDetails(supplier.value);
-    let filled = 0;
-    for (const [id, value] of fields) {
-      const field = document.getElementById(id);
-      if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) || field.value.trim()) continue;
-      field.value = value.slice(0, field.maxLength);
-      field.dispatchEvent(new Event('input', { bubbles: true }));
-      filled++;
-    }
-    if (!filled) {
-      status.textContent = fields.size
-        ? 'The matching fields already have values. You can still draft a description.'
-        : 'Paste the supplier details with labels such as Product name, Brand, Category, Model or Features.';
-      return;
-    }
-    if (!document.querySelector<HTMLInputElement>('#pName')?.value.trim()) {
-      status.textContent = 'Product fields filled. Add a product name to generate a description.';
-      return;
-    }
-    draftButton.click();
+  const resetDraft = () => {
+    stop();
+    output.value = '';
+    review.hidden = true;
+    status.textContent = '';
+  };
+
+  document.addEventListener('mmk:assistant-show', () => {
+    const selected = picker.value;
+    const products = manager()?.products() ?? [];
+    picker.replaceChildren(new Option('New product', ''), ...products.map((product) =>
+      new Option([product.name, product.catalogueCode].filter(Boolean).join(' · '), String(product.id)),
+    ));
+    if (products.some((product) => String(product.id) === selected)) picker.value = selected;
+    else if (selected) resetDraft();
+  });
+  document.addEventListener('mmk:assistant-hide', () => {
+    if (worker) resetDraft();
+  });
+  picker.addEventListener('change', resetDraft);
+  supplier.addEventListener('input', resetDraft);
+  cancel.addEventListener('click', () => {
+    resetDraft();
+    status.textContent = 'Draft cancelled.';
   });
 
   draftButton.addEventListener('click', () => {
-    if (!document.querySelector<HTMLInputElement>('#pName')?.value.trim()) {
-      status.textContent = 'Enter a product name before drafting.';
+    resetDraft();
+    const product = manager()?.products().find((item) => String(item.id) === picker.value);
+    const facts = productFacts(product);
+    for (const [id, value] of readSupplierDetails(supplier.value)) {
+      if (!facts.get(id)) facts.set(id, value);
+    }
+    if (!facts.get('pName')) {
+      status.textContent = 'Choose an existing product or include Product name in the supplier details.';
       return;
     }
-    const facts = productFields.flatMap(([id, label]) => {
-      const value = document.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('#' + id)?.value.trim();
-      return value ? [label + ': ' + value.slice(0, 240)] : [];
-    });
-    review.hidden = apply.hidden = true;
-    draftButton.disabled = fill.disabled = true;
+    const labels = ['Name', 'Brand', 'Category', 'Model', 'Features', 'Existing description'];
+    const prompt = [...facts.values()].flatMap((value, index) =>
+      value ? [labels[index] + ': ' + value.slice(0, 240)] : [],
+    ).join('\n');
+    draftButton.disabled = apply.disabled = true;
     cancel.hidden = false;
     status.textContent = 'Starting the on-device assistant…';
     try {
-      worker = new Worker('/product-ai-worker.js', { type: 'module' });
-      worker.addEventListener('message', ({ data }) => {
+      const current = new Worker('/product-ai-worker.js', { type: 'module' });
+      worker = current;
+      current.addEventListener('message', ({ data }) => {
+        if (worker !== current) return;
         if (data.status) status.textContent = data.status;
         if (data.error) {
           stop();
           status.textContent = data.error;
         }
-        if (data.draft && dialog.open) {
+        if (data.draft) {
           stop();
           output.value = String(data.draft).slice(0, 2000);
-          review.hidden = apply.hidden = false;
-          status.textContent = 'Check every claim against the product details before using this draft.';
+          review.hidden = false;
+          status.textContent = 'Check each claim against the product details before continuing.';
         }
       });
-      worker.addEventListener('error', () => {
+      current.addEventListener('error', () => {
+        if (worker !== current) return;
         stop();
         status.textContent = 'The on-device assistant could not start on this device.';
       });
-      worker.postMessage(facts.join('\n'));
+      current.postMessage(prompt);
     } catch {
       stop();
       status.textContent = 'The on-device assistant is unavailable on this device.';
     }
   });
 
-  apply.addEventListener('click', () => {
-    const text = output.value.trim();
-    if (!text) return;
-    description.value = text;
-    description.dispatchEvent(new Event('input', { bubbles: true }));
-    document.querySelector<HTMLButtonElement>('#modeAdvanced')?.click();
-    description.focus();
-    review.hidden = apply.hidden = true;
-    status.textContent = 'Description updated in the editor. Save the product to keep it.';
+  apply.addEventListener('click', async () => {
+    const editor = manager();
+    if (!editor) return;
+    const draft = output.value.trim();
+    const fields = readSupplierDetails(supplier.value);
+    if (draft) fields.set('pDescription', draft);
+    apply.disabled = true;
+    try {
+      if (!await editor.open(picker.value ? Number(picker.value) : null)) {
+        status.textContent = 'The product editor could not open. Check that the product is still available.';
+        return;
+      }
+      for (const [id, value] of fields) {
+        const field = document.getElementById(id);
+        if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) continue;
+        if (field.value.trim() && !(id === 'pDescription' && draft)) continue;
+        field.value = value.slice(0, field.maxLength);
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      if (draft) document.querySelector<HTMLButtonElement>('#modeAdvanced')?.click();
+      supplier.value = '';
+      resetDraft();
+    } finally {
+      apply.disabled = false;
+    }
   });
 }

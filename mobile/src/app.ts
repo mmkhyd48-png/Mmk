@@ -383,6 +383,10 @@ async function mount() {
     updateConnectivity(navigator.onLine);
     if (action === 'quote') document.getElementById('openQuickQuote')?.click();
   }, { once: true });
+  if (showProductAssistant) {
+    const { attachProductAssistant } = await import('./product-ai');
+    attachProductAssistant();
+  }
   for (const script of scripts) {
     await new Promise<void>((resolve, reject) => {
       const element = document.createElement('script');
@@ -393,8 +397,6 @@ async function mount() {
     });
   }
   if (showProductAssistant) {
-    const { attachProductAssistant } = await import('./product-ai');
-    attachProductAssistant();
     const { attachProductPhotoSearch } = await import('./product-photo');
     attachProductPhotoSearch();
   }
