@@ -7,7 +7,7 @@ import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { Network } from '@capacitor/network';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { PushNotifications } from '@capacitor/push-notifications';
-import { acceptStaffSession, apiFetch, localFetch, native, nativeRequest, offlineCatalogue } from './api';
+import { acceptStaffSession, apiFetch, localFetch, native, offlineCatalogue, staffRead } from './api';
 import { pruneSharedFiles, shareBlob, showDocument } from './documents';
 import { deepLink, documentPath, localPage, production } from './routes';
 import { createProjectLists } from './project-lists';
@@ -366,13 +366,16 @@ async function mount() {
   let kind = path === '/' ? 'home' : 'page';
   let showProductAssistant = false;
   if (path === '/admin') {
-    const response = await nativeRequest('/api/admin/auth/me');
-    if (response.status === 401 || response.status === 403) { location.replace(location.hash === '#products' ? '/admin/login#products' : '/admin/login'); return; }
-    if (!response.ok) throw new Error('Could not verify staff access. Check your connection and try again.');
-    if (Capacitor.getPlatform() === 'android') {
-      const session = await response.clone().json();
-      showProductAssistant = session.user?.role === 'owner';
+    const loginPath = '/admin/login' + (location.hash === '#products' ? '#products' : '');
+    const response = await staffRead('/api/admin/auth/me').catch(() => undefined);
+    if (response?.status === 401 || response?.status === 403) { location.replace(loginPath); return; }
+    const session = response?.ok ? await response.clone().json().catch(() => null) : null;
+    if (!response || !session?.user?.role || !session.capabilities) {
+      const hash = location.hash === '#products' ? '#products' : '';
+      location.replace('/admin/login?connection=1' + hash);
+      return;
     }
+    showProductAssistant = Capacitor.getPlatform() === 'android' && session.user.role === 'owner';
     acceptStaffSession(response);
     kind = 'manager';
   } else if (path === '/admin/login') kind = 'login';

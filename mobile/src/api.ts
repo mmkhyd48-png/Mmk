@@ -111,6 +111,17 @@ async function configResponse(init: RequestInit) {
   }
 }
 
+// Retry a transient failure only for read-only management requests.
+export async function staffRead(path: string, init: RequestInit = {}): Promise<Response> {
+  try {
+    const response = await nativeRequest(path, init);
+    if (![502, 503, 504].includes(response.status)) return response;
+  } catch (error) {
+    if (init.signal?.aborted) throw error;
+  }
+  return nativeRequest(path, init);
+}
+
 let staffPreflight: Response | undefined;
 export function acceptStaffSession(response: Response) {
   staffPreflight = response;
@@ -126,6 +137,7 @@ export function apiFetch(path: string, init: RequestInit = {}): Promise<Response
     staffPreflight = undefined;
     return Promise.resolve(response);
   }
+  if (method === 'GET' && path.startsWith('/api/admin/')) return staffRead(path, init);
   if (method !== 'GET' && checkoutRoutes.test(path)) {
     return Promise.resolve(json({ error: 'Use the bag to request a quote.' }, { status: 403 }));
   }

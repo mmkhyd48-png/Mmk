@@ -67,6 +67,10 @@ for (const name of ['store', 'manager', 'manager-auth']) {
     source = replaceOnce(source, "const module=await import('/scene.js?v=from-below-1');", "await window.MMKMobile.whenVisible($('#heroFan'));const module=await import('/scene.js?v=from-below-1');");
   }
   if (name === 'manager-auth') {
+    source = replaceOnce(source, "else if(new URLSearchParams(location.search).has('expired'))",
+      "else if(new URLSearchParams(location.search).has('connection'))message('Could not verify your session. Check your connection before signing in.');else if(new URLSearchParams(location.search).has('expired'))");
+    source = replaceOnce(source, "result.error||'Please try again.'",
+      "result?.error||(response.status>=500?'Store sign-in is temporarily unavailable. Try again in a moment.':'Could not sign in. Check your connection and try again.')");
     const login = "await request('/api/admin/auth/login',{username:data.get('username'),password:data.get('password')});form.reset();";
     source = replaceOnce(source, login + "location.replace('/admin')",
       login + "location.replace(location.hash === '#products' ? '/admin#products' : '/admin')");

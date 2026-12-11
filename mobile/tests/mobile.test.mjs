@@ -164,14 +164,29 @@ test('bundled storefront and staff workflows use the existing server', { timeout
   await page.getByText('System', { exact: true }).click();
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.waitForFunction(() => document.documentElement.dataset.appearance === 'dark');
+  let sessionChecks = 0;
+  await page.route('**/api/admin/auth/me', async (route) => {
+    sessionChecks++;
+    if (sessionChecks <= 2) return route.fulfill({ status: 503, body: 'Temporarily unavailable' });
+    return route.continue();
+  });
   await page.getByRole('link', { name: 'Owner & staff sign-in' }).click();
-  await page.waitForURL('**/admin/login#products');
+  await page.waitForURL('**/admin/login?connection=1#products');
+  await page.getByText('Could not verify your session. Check your connection before signing in.').waitFor();
   assert.equal(await page.locator('#workspaceContent').count(), 0);
   await page.locator('#loginForm [name="username"]').fill(username);
   await page.locator('#loginPassword').fill(password);
+  let catalogueAttempts = 0;
+  await page.route('**/api/admin/products', async (route) => {
+    if (route.request().method() === 'GET' && ++catalogueAttempts === 1) {
+      return route.fulfill({ status: 503, body: 'Temporarily unavailable' });
+    }
+    return route.continue();
+  });
   await page.locator('#loginForm button[type="submit"]').click();
   await page.waitForURL('**/admin#products');
   await page.locator('[data-panel="products"]').waitFor();
+  assert.equal(catalogueAttempts, 2);
   assert.equal(await page.locator('html').getAttribute('data-appearance'), 'dark');
   assert.equal(await page.locator('.manager-topbar').evaluate((el) => getComputedStyle(el).backgroundColor), 'rgb(29, 41, 52)');
   const assistantModule = await build({
