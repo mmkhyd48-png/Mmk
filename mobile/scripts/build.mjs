@@ -44,7 +44,12 @@ await write('shells/activate.html', auth.replace('{{MODE}}', 'activate'));
 for (const name of ['store', 'manager', 'manager-auth']) {
   let source = replaceOnce(await read(`public/${name}.js`), 'await fetch(path,', 'await window.MMKMobile.fetch(path,');
   if (name === 'store') {
-    source = replaceOnce(source, "body > #whatsapp'", "body > #whatsapp,body > .mobile-top,body > .mobile-tabs'");
+    source = replaceOnce(source, 'products=config.products;applyShopAppearance', 'products=config.products;window.MMKMobile.comparison.setProducts(products);applyShopAppearance');
+    source = replaceOnce(source, "Explore ↗</a></div><div class=\"availability\"><span class=\"dot\"></span>${p.stockConfirmed?",
+      "Explore ↗</a></div><button type=\"button\" class=\"product-compare\" data-compare=\"${E(p.id)}\" aria-pressed=\"false\">Compare</button><div class=\"availability\"><span class=\"dot\"></span>${p.stockConfirmed?");
+    source = replaceOnce(source, "$('#loadMore').hidden=visibleCount>=list.length;", "window.MMKMobile.comparison.sync();$('#loadMore').hidden=visibleCount>=list.length;");
+
+    source = replaceOnce(source, "body > #whatsapp'", "body > #whatsapp,body > .mobile-top,body > .mobile-tabs,body > .comparison-fab'");
     source = replaceOnce(source, "$('#cartCount').textContent=n;", "$('#cartCount').textContent=n;window.MMKMobile.updateBagCount(n);");
     source = replaceOnce(source, 'function renderHome(){', 'function renderHome(){\n if(window.MMKMobile.offlineCatalogue) document.body.dataset.offlineCatalogue="true";');
     source = replaceOnce(source, "const module=await import('/scene.js?v=from-below-1');", "await window.MMKMobile.whenVisible($('#heroFan'));const module=await import('/scene.js?v=from-below-1');");
@@ -55,15 +60,15 @@ for (const name of ['store', 'manager', 'manager-auth']) {
       login + "location.replace(location.hash === '#products' ? '/admin#products' : '/admin')");
   }
   if (name === 'manager') {
-    source = replaceOnce(source, 'const labels={', "const labels={assistant:'Product Assistant',");
+    source = replaceOnce(source, 'const labels={', "const labels={assistant:'Product Assistant','catalogue-tools':'Catalogue tools',");
     source = replaceOnce(source, "if(!labels[name])name='overview';",
-      "if(!labels[name]||name==='assistant'&&(auth?.user.role!=='owner'||!$('[data-panel=assistant]')))name='overview';");
+      "if(!labels[name]||['assistant','catalogue-tools'].includes(name)&&(auth?.user.role!=='owner'||!$('[data-panel='+name+']')))name='overview';");
     source = replaceOnce(source, 'currentSection=name;',
       "const leavingAssistant=currentSection==='assistant'&&name!=='assistant';currentSection=name;" +
       "if(leavingAssistant)document.dispatchEvent(new Event('mmk:assistant-hide'));" +
-      "if(name==='assistant')document.dispatchEvent(new Event('mmk:assistant-show'));");
+      "if(name==='assistant'||name==='catalogue-tools')document.dispatchEvent(new Event('mmk:'+name+'-show'));");
     source = replaceOnce(source, '}init();',
-      "}window.MMKProductEditor={products:()=>auth?.user.role==='owner'?products:[],open:async id=>{if(auth?.user.role!=='owner'||(id!==null&&!products.some(product=>product.id===id)))return false;await openProduct(id);return $('#productDialog').open}};init();");
+      "}window.MMKProductEditor={products:()=>auth?.user.role==='owner'?products:[],open:async id=>{if(auth?.user.role!=='owner'||(id!==null&&!products.some(product=>product.id===id)))return false;await openProduct(id);return $('#productDialog').open},save:async product=>{if(auth?.user.role!=='owner')throw Error('Owner access required.');await post('/api/admin/products',product)},refresh:refreshProducts};init();");
 
     source = source.replaceAll('navigator.clipboard.writeText(', 'window.MMKMobile.copy(');
     source = replaceOnce(source, 'function downloadQuotePdf({deliveryOnly=false}={}){', 'async function downloadQuotePdf({deliveryOnly=false}={}){');

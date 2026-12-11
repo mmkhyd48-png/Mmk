@@ -107,6 +107,11 @@ test('bundled storefront and staff workflows use the existing server', { timeout
   await page.goto(backend.origin + '/?no3d=1');
   await page.locator('.product-card').first().waitFor();
   assert.equal(await page.locator('.product-card').count(), 24);
+  await page.locator('.product-card [data-compare]').nth(0).click();
+  await page.locator('.product-card [data-compare]').nth(1).click();
+  await page.locator('.comparison-fab').click();
+  assert.equal(await page.locator('.comparison-grid article').count(), 2);
+  await page.getByRole('button', { name: 'Close comparison' }).click();
   await page.getByRole('navigation', { name: 'App navigation' }).getByText('Catalogue').click();
   await page.locator('#search').fill('GM 8059');
   await page.locator('.product-card').first().waitFor();
@@ -164,7 +169,7 @@ test('bundled storefront and staff workflows use the existing server', { timeout
   await page.evaluate(() => window.MMKAssistantTest.attachProductAssistant());
   await page.locator('#sidebarToggle').click();
   await page.getByRole('button', { name: 'Product Assistant' }).click();
-  await page.getByLabel('Supplier details').fill('Product name: Mobile owner test product\nBrand: MMK');
+  await page.getByLabel('Supplier details').fill('Product name: Mobile owner test product\nBrand: MMK\nModel: MMK-CI-01');
   await page.getByRole('button', { name: 'Continue to product editor' }).click();
   assert.equal(await page.locator('#pName').inputValue(), 'Mobile owner test product');
   assert.equal(await page.locator('#pBrand').inputValue(), 'MMK');
@@ -198,6 +203,26 @@ test('bundled storefront and staff workflows use the existing server', { timeout
   await page.locator('#pName').fill('Mobile owner test product updated');
   await page.locator('#saveDraft').click();
   await page.locator('#productRows').getByText('Mobile owner test product updated').waitFor();
+  const toolsModule = await build({
+    entryPoints: [new URL('../src/catalogue-tools.ts', import.meta.url).pathname],
+    bundle: true, write: false, format: 'iife', globalName: 'MMKCatalogueToolsTest',
+  });
+  await page.route('**/catalogue-tools-test.js', (route) => route.fulfill({
+    contentType: 'text/javascript', body: toolsModule.outputFiles[0].text,
+  }));
+  await page.addScriptTag({ url: backend.origin + '/catalogue-tools-test.js' });
+  await page.evaluate(() => window.MMKCatalogueToolsTest.attachCatalogueTools());
+  await page.locator('#sidebarToggle').click();
+  await page.getByRole('button', { name: 'Catalogue tools' }).click();
+  await page.getByLabel('CSV rows').fill('SKU,Price,Stock\nMMK-CI-01,199,3');
+  await page.getByRole('button', { name: 'Preview changes' }).click();
+  await page.locator('[data-changes] li').waitFor();
+  await page.getByRole('button', { name: 'Apply updates' }).click();
+  await page.getByText('1 product updates saved.', { exact: true }).waitFor();
+  const updated = await page.evaluate(() => window.MMKProductEditor.products().find(p => p.catalogueCode === 'MMK-CI-01'));
+  assert.equal(updated.price, 199);
+  assert.equal(updated.stock, 3);
+  assert.equal(updated.draft, true);
   await page.locator('#sidebarToggle').click();
   await page.locator('[data-section="quotes"]').click();
   await page.locator('#qAddCustomBtn').click();

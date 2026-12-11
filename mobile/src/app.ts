@@ -10,6 +10,7 @@ import { PushNotifications } from '@capacitor/push-notifications';
 import { acceptStaffSession, apiFetch, localFetch, native, nativeRequest, offlineCatalogue } from './api';
 import { pruneSharedFiles, shareBlob, showDocument } from './documents';
 import { deepLink, documentPath, localPage, production } from './routes';
+import { createComparison, attachCatalogueTools } from './catalogue-tools';
 import { installCatalogueImages } from './images';
 
 const theme = matchMedia('(prefers-color-scheme: dark)');
@@ -23,6 +24,7 @@ try {
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 let refreshAvailable = false;
 let pendingDocument: URL | undefined;
+const comparison = createComparison();
 
 function tap() {
   if (native) void Haptics.impact({ style: ImpactStyle.Light }).catch(() => {});
@@ -42,7 +44,7 @@ function whenVisible(element: Element): Promise<void> {
 
 Object.assign(window, {
   MMKMobile: {
-    fetch: apiFetch, whenVisible, shareBlob,
+    fetch: apiFetch, whenVisible, shareBlob, comparison,
     updateBagCount(count: number) {
       const bag = document.querySelector('[data-mobile-bag]');
       if (bag) {
@@ -163,6 +165,12 @@ function addNavigation(kind: string) {
     navigation.append(link);
   }
   document.body.append(navigation);
+  const compare = document.createElement('button');
+  compare.type = 'button';
+  compare.dataset.openComparison = '';
+  compare.className = 'comparison-fab';
+  compare.hidden = true;
+  document.body.append(compare);
   const more = document.createElement('dialog');
   more.className = 'mobile-more';
   more.setAttribute('aria-labelledby', 'moreTitle');
@@ -170,7 +178,7 @@ function addNavigation(kind: string) {
     '<button data-dismiss aria-label="Close menu">×</button></header>' +
     '<section class="mobile-menu-group" aria-label="Shopping">' +
     '<button data-mobile-quote>Quick Quote Builder</button><a href="/catalogues">Supplier catalogues</a>' +
-    '<a href="/#categories">Product categories</a><a href="/orders">Order history</a></section>' +
+    '<a href="/#categories">Product categories</a><button type="button" data-open-comparison>Compare products</button><a href="/orders">Order history</a></section>' +
     '<section class="mobile-menu-group" aria-label="Support">' +
     '<a href="/contact">Contact &amp; support</a><a href="/about">About MMK</a>' +
     '<button data-mobile-share>Share MMK Enterprises</button></section>' +
@@ -257,8 +265,17 @@ function updateTabs() {
 function installInteractions() {
   document.addEventListener('click', (event) => {
     if (!(event.target instanceof Element)) return;
-    const target = event.target.closest<HTMLElement>('a[href], button[data-mobile-quote], button[data-mobile-share]');
+    const target = event.target.closest<HTMLElement>('a[href], button[data-mobile-quote], button[data-mobile-share], button[data-compare], button[data-open-comparison]');
     if (!target) return;
+    if (target.hasAttribute('data-open-comparison')) {
+      document.querySelector<HTMLDialogElement>('.mobile-more[open]')?.close();
+      comparison.show();
+      return;
+    }
+    if (target.hasAttribute('data-compare')) {
+      comparison.toggle(Number(target.dataset.compare), announce);
+      return;
+    }
     if (target.hasAttribute('data-mobile-more')) {
       event.preventDefault();
       document.querySelector<HTMLDialogElement>('.mobile-more')?.showModal();
@@ -386,6 +403,7 @@ async function mount() {
   if (showProductAssistant) {
     const { attachProductAssistant } = await import('./product-ai');
     attachProductAssistant();
+    attachCatalogueTools();
   }
   for (const script of scripts) {
     await new Promise<void>((resolve, reject) => {

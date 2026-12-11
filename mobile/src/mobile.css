@@ -401,3 +401,55 @@ body[data-mobile-page="manager"] .mobile-editor-tool {
 
 [data-panel="assistant"] { max-width: 720px; }
 [data-panel="assistant"] label { display: grid; gap: 6px; margin-block: 14px; }
+
+.product-compare {
+  align-self: flex-start;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 8px 12px;
+  border: 1px solid var(--mmk-line);
+  border-radius: 12px;
+  background: var(--mmk-menu-card);
+  color: var(--mmk-blue);
+  font: inherit;
+  font-size: .85rem;
+}
+.product-compare[aria-pressed="true"] { background: var(--mmk-tab-selected); font-weight: 650; }
+.comparison-fab {
+  position: fixed;
+  z-index: 27;
+  inset-inline-start: max(12px, var(--safe-area-inset-left, 0px));
+  bottom: calc(var(--mmk-bottom) + 12px);
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--mmk-line);
+  border-radius: 24px;
+  background: var(--mmk-menu-card);
+  color: var(--mmk-blue);
+  font: 650 .875rem system-ui;
+}
+body[data-mobile-page] .comparison-dialog { width: min(calc(100% - 24px), 900px); }
+.catalogue-tool-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.comparison-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--comparison-count), minmax(145px, 1fr));
+  gap: 8px;
+  overflow-x: auto;
+  padding: 8px 0;
+}
+.comparison-grid article {
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--mmk-line);
+  background: var(--mmk-menu-card);
+}
+.comparison-grid h3 { margin-top: 0; overflow-wrap: anywhere; }
+.comparison-grid article h3 a { display: inline; padding: 0; }
+.comparison-grid dt { color: var(--mmk-muted); font-size: .8rem; }
+.comparison-grid dd { margin: 0 0 8px; overflow-wrap: anywhere; }
+.catalogue-tools { display: grid; gap: 14px; max-width: 900px; }
+.catalogue-tools label { display: grid; gap: 6px; margin-block: 12px; }
+.catalogue-tools textarea { width: 100%; }
+.catalogue-tools ul { max-height: 300px; overflow: auto; padding-inline-start: 20px; }
+.catalogue-tools li { margin-block: 6px; overflow-wrap: anywhere; }
+.catalogue-tools [role="status"] { overflow-wrap: anywhere; }
