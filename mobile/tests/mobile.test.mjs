@@ -136,6 +136,13 @@ test('bundled storefront and staff workflows use the existing server', { timeout
   await page.getByRole('button', { name: 'Close', exact: true }).click();
 
   await page.getByRole('navigation', { name: 'App navigation' }).getByText('More').click();
+  await page.getByText('Dark', { exact: true }).click();
+  assert.equal(await page.locator('html').getAttribute('data-appearance'), 'dark');
+  await page.getByText('Light', { exact: true }).click();
+  assert.equal(await page.locator('html').getAttribute('data-appearance'), 'light');
+  await page.getByText('System', { exact: true }).click();
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.waitForFunction(() => document.documentElement.dataset.appearance === 'dark');
   await page.getByRole('link', { name: 'Owner & staff sign-in' }).click();
   await page.waitForURL('**/admin/login#products');
   assert.equal(await page.locator('#workspaceContent').count(), 0);
@@ -144,6 +151,8 @@ test('bundled storefront and staff workflows use the existing server', { timeout
   await page.locator('#loginForm button[type="submit"]').click();
   await page.waitForURL('**/admin#products');
   await page.locator('[data-panel="products"]').waitFor();
+  assert.equal(await page.locator('html').getAttribute('data-appearance'), 'dark');
+  assert.equal(await page.locator('.manager-topbar').evaluate((el) => getComputedStyle(el).backgroundColor), 'rgb(29, 41, 52)');
   await page.locator('[data-panel="products"] [data-new-product]').first().click();
   await page.locator('#pName').fill('Mobile owner test product');
   const photoModule = await build({

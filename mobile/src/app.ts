@@ -13,6 +13,13 @@ import { deepLink, documentPath, localPage, production } from './routes';
 import { installCatalogueImages } from './images';
 
 const theme = matchMedia('(prefers-color-scheme: dark)');
+const appearanceKey = 'mmk:appearance';
+type Appearance = 'system' | 'light' | 'dark';
+let appearance: Appearance = 'system';
+try {
+  const saved = localStorage.getItem(appearanceKey);
+  if (saved === 'light' || saved === 'dark') appearance = saved;
+} catch { /* Follow system when storage is unavailable. */ }
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 let refreshAvailable = false;
 let pendingDocument: URL | undefined;
@@ -167,8 +174,20 @@ function addNavigation(kind: string) {
     '<section class="mobile-menu-group" aria-label="Support">' +
     '<a href="/contact">Contact &amp; support</a><a href="/about">About MMK</a>' +
     '<button data-mobile-share>Share MMK Enterprises</button></section>' +
+    '<fieldset class="mobile-appearance"><legend>Appearance</legend>' +
+    '<label><input type="radio" name="appearance" value="system">System</label>' +
+    '<label><input type="radio" name="appearance" value="light">Light</label>' +
+    '<label><input type="radio" name="appearance" value="dark">Dark</label></fieldset>' +
     '<section class="mobile-menu-group" aria-label="Store management and app updates">' +
     '<a href="/admin#products" class="mobile-owner-link">Owner &amp; staff sign-in</a></section>';
+  for (const input of more.querySelectorAll<HTMLInputElement>('input[name="appearance"]')) {
+    input.checked = input.value === appearance;
+    input.addEventListener('change', () => {
+      appearance = input.value as Appearance;
+      try { localStorage.setItem(appearanceKey, appearance); } catch { /* Apply for this session. */ }
+      applyTheme();
+    });
+  }
   more.querySelector('[data-dismiss]')!.addEventListener('click', () => more.close());
   if (Capacitor.getPlatform() === 'android') addAndroidUpdates(more.lastElementChild!);
   document.body.append(more);
@@ -312,7 +331,9 @@ function updateConnectivity(connected: boolean) {
 }
 
 function applyTheme() {
-  if (native) void SystemBars.setStyle({ style: theme.matches ? SystemBarsStyle.Dark : SystemBarsStyle.Light }).catch(() => {});
+  const dark = appearance === 'dark' || (appearance === 'system' && theme.matches);
+  document.documentElement.dataset.appearance = dark ? 'dark' : 'light';
+  if (native) void SystemBars.setStyle({ style: dark ? SystemBarsStyle.Dark : SystemBarsStyle.Light }).catch(() => {});
 }
 
 async function mount() {
@@ -382,6 +403,7 @@ async function mount() {
 }
 
 async function start() {
+  applyTheme();
   try {
     if (native) {
       void App.addListener('appUrlOpen', ({ url }) => onDeepLink(url));
@@ -394,7 +416,6 @@ async function start() {
       const launch = await App.getLaunchUrl().catch(() => undefined);
       if (launch?.url) onDeepLink(launch.url, true);
     }
-    applyTheme();
     theme.addEventListener('change', applyTheme);
     motion.addEventListener('change', () => {
       if (motion.matches) document.body.classList.add('reduce-motion');
