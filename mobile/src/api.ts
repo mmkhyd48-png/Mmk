@@ -2,6 +2,7 @@ import { Capacitor, CapacitorHttp, registerPlugin, type HttpOptions, type HttpRe
 import { documentPath, production } from './routes';
 
 export const native = Capacitor.isNativePlatform();
+const androidAdminTransport = registerPlugin<{ request(options: HttpOptions): Promise<HttpResponse> }>('StoreAdminTransport');
 const iosTransport = registerPlugin<{ request(options: HttpOptions): Promise<HttpResponse> }>('StoreTransport');
 const transport = Capacitor.getPlatform() === 'ios' ? iosTransport : CapacitorHttp;
 export const localFetch = window.fetch.bind(window);
@@ -58,7 +59,8 @@ export async function nativeRequest(path: string, init: RequestInit = {}, binary
     typeof init.body === 'string' ? JSON.parse(init.body) : undefined;
   init.signal?.throwIfAborted();
   const timeout = file || binary ? 60000 : url.pathname === '/api/config' ? 6500 : 18000;
-  const result = await transport.request({
+  const androidAdmin = Capacitor.getPlatform() === 'android' && url.pathname.startsWith('/api/admin/');
+  const result = await (androidAdmin ? androidAdminTransport : transport).request({
     url: url.href, method, headers, data,
     dataType: file ? 'file' : undefined,
     responseType: binary ? 'arraybuffer' : 'json',
@@ -73,7 +75,9 @@ export async function nativeRequest(path: string, init: RequestInit = {}, binary
   }
   const body = binary && result.status >= 200 && result.status < 300 && typeof result.data === 'string'
     ? decodeBase64(result.data)
-    : JSON.stringify(result.data ?? {});
+    : androidAdmin && typeof result.data === 'string'
+      ? result.data
+      : JSON.stringify(result.data ?? {});
   return new Response([204, 205, 304].includes(result.status) ? null : body, {
     status: result.status,
     headers: responseHeaders,

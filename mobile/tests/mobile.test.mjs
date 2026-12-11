@@ -55,7 +55,7 @@ async function startBackend() {
       setup(builder) {
         builder.onResolve({ filter: /^cloudflare:workers$/ }, () => ({ path: 'workers', namespace: 'mmk-test' }));
         builder.onLoad({ filter: /.*/, namespace: 'mmk-test' }, () => ({
-          contents: 'export const env = globalThis.__mmkMobileTestEnv;',
+          contents: 'export const env = new Proxy({}, { get: (_, key) => globalThis.__mmkMobileTestEnv[key] });',
         }));
       },
     }],
@@ -290,4 +290,53 @@ test('cold offline launch loads the repository catalogue', { timeout: 30000 }, a
   await page.locator('.product-card').first().waitFor();
   assert.equal(await page.locator('.product-card').count(), 24);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+});
+
+test('Android admin bridge uses the production origin and preserves server session checks', { timeout: 30000 }, async (t) => {
+  const backend = await startBackend();
+  t.after(backend.close);
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox'] });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.addInitScript(() => {
+    window.androidBridge = {};
+    window.Capacitor = {
+      PluginHeaders: [{ name: 'StoreAdminTransport', methods: [{ name: 'request', rtype: 'promise' }] }],
+      async nativePromise(plugin, method, options) {
+        if (plugin !== 'StoreAdminTransport' || method !== 'request') throw new Error('Unexpected native route');
+        const remote = new URL(options.url);
+        if (remote.origin !== 'https://mmkenterprises.in') throw new Error('Unexpected store origin');
+        if (options.method !== 'GET' && options.headers.Origin !== remote.origin) throw new Error('Missing first-party origin');
+        const { Origin, ...headers } = options.headers;
+        const response = await fetch(remote.pathname, {
+          method: options.method,
+          headers,
+          body: options.data ? JSON.stringify(options.data) : undefined,
+        });
+        return { status: response.status, headers: Object.fromEntries(response.headers), data: await response.text() };
+      },
+    };
+  });
+  await page.route('**/android-bridge-test', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Bridge test</title>' }));
+  const bundle = await build({
+    entryPoints: [new URL('../src/api.ts', import.meta.url).pathname],
+    bundle: true, write: false, format: 'iife', globalName: 'MMKApiTest',
+  });
+  await page.goto(backend.origin + '/android-bridge-test');
+  await page.addScriptTag({ content: bundle.outputFiles[0].text });
+  const result = await page.evaluate(async ({ username, password }) => {
+    const { apiFetch } = window.MMKApiTest;
+    const me = '/api/admin/auth/me';
+    const before = await apiFetch(me);
+    const login = await apiFetch('/api/admin/auth/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    });
+    const session = await (await apiFetch(me)).json();
+    const logout = await apiFetch('/api/admin/auth/logout', {
+      method: 'POST', headers: { 'X-MMK-CSRF': session.csrfToken },
+    });
+    return [before.status, login.status, session.user.role, logout.status, (await apiFetch(me)).status];
+  }, { username, password });
+  assert.deepEqual(result, [401, 200, 'owner', 200, 401]);
 });

@@ -35,7 +35,8 @@ await write('shells/page.html', store.replace(
 ));
 await write('shells/manager.html',
   (await read('app/admin/admin.html')).replace('{{OWNER_SIGNOUT}}', '/admin/login'));
-const auth = (await read('app/admin/auth.html')).replace('{{OWNER_ENTRY}}', '');
+const auth = (await read('app/admin/auth.html')).replace('{{OWNER_ENTRY}}',
+  '<p class="small-copy"><a href="https://mmkenterprises.in/admin/login" data-store-web-login>Open website sign-in ↗</a></p>');
 await write('shells/login.html', auth.replace('{{MODE}}', 'login')
   .replace('<h2>Welcome back.</h2><p>Sign in with your store username and password.</p>',
     '<h2>Owner &amp; staff sign-in</h2><p>Use your store username and password to add products, edit prices and manage stock.</p>'));

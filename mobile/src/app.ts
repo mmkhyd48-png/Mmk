@@ -269,6 +269,11 @@ function installInteractions() {
     if (!(event.target instanceof Element)) return;
     const target = event.target.closest<HTMLElement>('a[href], button[data-mobile-quote], button[data-mobile-share], button[data-compare], button[data-open-comparison], button[data-project-lists]');
     if (!target) return;
+    if (target.hasAttribute('data-store-web-login')) {
+      event.preventDefault();
+      void openExternal(new URL('/admin/login', production));
+      return;
+    }
     if (target.hasAttribute('data-project-lists')) {
       document.querySelector<HTMLDialogElement>('.mobile-more[open]')?.close();
       projectLists.show();
