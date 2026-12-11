@@ -32,7 +32,12 @@ test('Worker password setup and verification work with the production native ite
    const cap=await new Promise(resolve=>pbkdf2('synthetic-only',new Uint8Array(16),600000,32,'sha256',error=>resolve(error?.name)));
    const password='test-only Worker river 72!';
    const hash=await hashAdminPassword(password);
-   return Response.json({cap,correct:await verifyAdminPassword(password,hash),incorrect:await verifyAdminPassword('test-only incorrect river 73!',hash),iterations:hash.split('$')[1]});
+   const legacy=${JSON.stringify((() => {
+    const salt=Buffer.alloc(16,7);
+    const key=pbkdf2Sync('test-only Worker river 72!',salt,600000,32,'sha256');
+    return 'pbkdf2-sha256$600000$'+salt.toString('base64')+'$'+key.toString('base64');
+   })())};
+   return Response.json({cap,legacy:await verifyAdminPassword(password,legacy),correct:await verifyAdminPassword(password,hash),incorrect:await verifyAdminPassword('test-only incorrect river 73!',hash),iterations:hash.split('$')[1]});
   }};`},plugins:[{name:'production-pbkdf2-cap',setup(builder){
   builder.onResolve({filter:/^node:crypto$/},args=>args.namespace==='production-crypto'?{path:'node:crypto',external:true}:{path:'node:crypto',namespace:'production-crypto'});
   builder.onLoad({filter:/.*/,namespace:'production-crypto'},()=>({loader:'js',contents:`
@@ -44,7 +49,7 @@ test('Worker password setup and verification work with the production native ite
    }`}));
  }}]});
  const runtime=new Miniflare({modules:true,script:bundle.outputFiles[0].text,compatibilityDate:'2026-05-15',compatibilityFlags:['nodejs_compat']});
- try{const response=await runtime.dispatchFetch('https://password-runtime.test/');assert.equal(response.status,200);assert.deepEqual(await response.json(),{cap:'NotSupportedError',correct:true,incorrect:false,iterations:'100000'})}finally{await runtime.dispose()}
+ try{const response=await runtime.dispatchFetch('https://password-runtime.test/');assert.equal(response.status,200);assert.deepEqual(await response.json(),{cap:'NotSupportedError',legacy:true,correct:true,incorrect:false,iterations:'100000'})}finally{await runtime.dispose()}
 });
 
 test('leaving account setup clears passwords even when Show password is on',()=>{
