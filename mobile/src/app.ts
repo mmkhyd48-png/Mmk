@@ -271,7 +271,7 @@ function installInteractions() {
     if (!target) return;
     if (target.hasAttribute('data-store-web-login')) {
       event.preventDefault();
-      void openExternal(new URL('/admin/login', production));
+      void openExternal(new URL((target as HTMLAnchorElement).href));
       return;
     }
     if (target.hasAttribute('data-project-lists')) {

@@ -30,6 +30,9 @@ public class StoreAdminTransport extends Plugin {
         .retryOnConnectionFailure(false)
         .callTimeout(18, TimeUnit.SECONDS)
         .build();
+    private final OkHttpClient workspaceClient = client.newBuilder()
+        .callTimeout(40, TimeUnit.SECONDS)
+        .build();
     private final OkHttpClient documentClient = client.newBuilder()
         .callTimeout(60, TimeUnit.SECONDS)
         .build();
@@ -77,7 +80,9 @@ public class StoreAdminTransport extends Plugin {
             }
         }
 
-        (upload || binary ? documentClient : client).newCall(request.build()).enqueue(new Callback() {
+        boolean workspace = "GET".equals(method) && !url.encodedPath().startsWith("/api/admin/auth/");
+        OkHttpClient connection = upload || binary ? documentClient : workspace ? workspaceClient : client;
+        connection.newCall(request.build()).enqueue(new Callback() {
             @Override
             public void onFailure(Call request, IOException error) {
                 call.reject("Could not connect to Store Manager.");

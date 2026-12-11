@@ -34,7 +34,9 @@ await write('shells/page.html', store.replace(
   '<section class="page-section mobile-skeleton" aria-label="Loading page"><div></div><div></div><div></div></section>',
 ));
 await write('shells/manager.html',
-  (await read('app/admin/admin.html')).replace('{{OWNER_SIGNOUT}}', '/admin/login'));
+  (await read('app/admin/admin.html')).replace('{{OWNER_SIGNOUT}}', '/admin/login')
+    .replace('<a href="/admin/login">Open sign-in →</a>',
+      '<a href="https://mmkenterprises.in/admin" data-store-web-login>Open Store Manager on website ↗</a>'));
 const auth = (await read('app/admin/auth.html')).replace('{{OWNER_ENTRY}}',
   '<p class="small-copy"><a href="https://mmkenterprises.in/admin/login" data-store-web-login>Open website sign-in ↗</a></p>');
 await write('shells/login.html', auth.replace('{{MODE}}', 'login')
@@ -77,6 +79,9 @@ for (const name of ['store', 'manager', 'manager-auth']) {
       login + "location.replace(location.hash === '#products' ? '/admin#products' : '/admin')");
   }
   if (name === 'manager') {
+    source = replaceOnce(source,
+      "const [catalogue,docs,shop]=await Promise.all([api('/api/admin/products'),api('/api/admin/catalogues'),api(auth.capabilities.settings?'/api/admin/settings':'/api/config')]);",
+      "const loadWorkspace=(path,label,timeout)=>api(path,{timeout}).catch(error=>{throw Error(label+' could not load. '+error.message)});const [catalogue,docs,shop]=await Promise.all([loadWorkspace('/api/admin/products','Products',85000),loadWorkspace('/api/admin/catalogues','Supplier catalogues',85000),loadWorkspace(auth.capabilities.settings?'/api/admin/settings':'/api/config','Shop settings',85000)]);");
     source = replaceOnce(source, 'const labels={', "const labels={assistant:'Product Assistant','catalogue-tools':'Catalogue tools',");
     source = replaceOnce(source, "if(!labels[name])name='overview';",
       "if(!labels[name]||['assistant','catalogue-tools'].includes(name)&&(auth?.user.role!=='owner'||!$('[data-panel='+name+']')))name='overview';");

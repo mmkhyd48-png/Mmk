@@ -178,15 +178,18 @@ test('bundled storefront and staff workflows use the existing server', { timeout
   await page.locator('#loginPassword').fill(password);
   let catalogueAttempts = 0;
   await page.route('**/api/admin/products', async (route) => {
-    if (route.request().method() === 'GET' && ++catalogueAttempts === 1) {
+    if (route.request().method() === 'GET' && ++catalogueAttempts <= 3) {
       return route.fulfill({ status: 503, body: 'Temporarily unavailable' });
     }
     return route.continue();
   });
   await page.locator('#loginForm button[type="submit"]').click();
   await page.waitForURL('**/admin#products');
-  await page.locator('[data-panel="products"]').waitFor();
+  await page.getByText(/Products could not load/).waitFor();
   assert.equal(catalogueAttempts, 2);
+  await page.getByRole('button', { name: 'Try again', exact: true }).click();
+  await page.locator('[data-panel="products"]').waitFor();
+  assert.equal(catalogueAttempts, 4);
   assert.equal(await page.locator('html').getAttribute('data-appearance'), 'dark');
   assert.equal(await page.locator('.manager-topbar').evaluate((el) => getComputedStyle(el).backgroundColor), 'rgb(29, 41, 52)');
   const assistantModule = await build({
