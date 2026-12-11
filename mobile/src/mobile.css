@@ -453,3 +453,12 @@ body[data-mobile-page] .comparison-dialog { width: min(calc(100% - 24px), 900px)
 .catalogue-tools ul { max-height: 300px; overflow: auto; padding-inline-start: 20px; }
 .catalogue-tools li { margin-block: 6px; overflow-wrap: anywhere; }
 .catalogue-tools [role="status"] { overflow-wrap: anywhere; }
+
+body[data-mobile-page] .project-dialog { width: min(calc(100% - 24px), 620px); }
+.project-dialog > * + * { margin-block-start: 12px; }
+.project-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.project-controls .field { margin: 0; }
+.project-controls:first-of-type .field { flex: 1 1 12rem; }
+.project-line { padding-block: 12px; border-top: 1px solid currentColor; }
+.project-line strong { flex: 1 0 100%; overflow-wrap: anywhere; }
+.project-line input { inline-size: 7rem; }

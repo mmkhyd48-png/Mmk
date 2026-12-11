@@ -122,6 +122,22 @@ test('bundled storefront and staff workflows use the existing server', { timeout
   assert.equal(await page.locator('#heroFan').count(), 0);
   assert.match(await page.locator('#main').innerText(), /on request/i);
 
+  await page.locator('#saveProject').click();
+  await page.getByLabel('New project name').fill('Kitchen');
+  await page.getByRole('button', { name: 'Create list' }).click();
+  await page.getByRole('button', { name: /^Save .* to this list$/ }).click();
+  const projectQuantity = page.locator('.project-dialog').getByLabel('Quantity');
+  await projectQuantity.fill('4');
+  await projectQuantity.press('Tab');
+  await page.reload();
+  await page.locator('#saveProject').waitFor();
+  await page.getByRole('navigation', { name: 'App navigation' }).getByText('More').click();
+  await page.getByRole('button', { name: 'Project lists', exact: true }).click();
+  assert.equal(await projectQuantity.inputValue(), '4');
+  await page.getByRole('button', { name: 'Open in Quick Quote Builder' }).click();
+  assert.match(await page.locator('#preparedEnquiry').inputValue(), /× 4 — Price on request[\s\S]*Note: Kitchen/);
+  await page.locator('#infoDialog [data-close-dialog]').click();
+
   await page.goto(backend.origin + '/?no3d=1#studio');
   await page.locator('#builderLight').waitFor();
   await page.waitForFunction(() => !document.querySelector('#builderAdd').disabled);

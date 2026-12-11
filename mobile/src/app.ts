@@ -10,6 +10,7 @@ import { PushNotifications } from '@capacitor/push-notifications';
 import { acceptStaffSession, apiFetch, localFetch, native, nativeRequest, offlineCatalogue } from './api';
 import { pruneSharedFiles, shareBlob, showDocument } from './documents';
 import { deepLink, documentPath, localPage, production } from './routes';
+import { createProjectLists } from './project-lists';
 import { createComparison, attachCatalogueTools } from './catalogue-tools';
 import { installCatalogueImages } from './images';
 
@@ -24,6 +25,7 @@ try {
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 let refreshAvailable = false;
 let pendingDocument: URL | undefined;
+const projectLists = createProjectLists();
 const comparison = createComparison();
 
 function tap() {
@@ -44,7 +46,7 @@ function whenVisible(element: Element): Promise<void> {
 
 Object.assign(window, {
   MMKMobile: {
-    fetch: apiFetch, whenVisible, shareBlob, comparison,
+    fetch: apiFetch, whenVisible, shareBlob, comparison, projectLists,
     updateBagCount(count: number) {
       const bag = document.querySelector('[data-mobile-bag]');
       if (bag) {
@@ -178,7 +180,7 @@ function addNavigation(kind: string) {
     '<button data-dismiss aria-label="Close menu">×</button></header>' +
     '<section class="mobile-menu-group" aria-label="Shopping">' +
     '<button data-mobile-quote>Quick Quote Builder</button><a href="/catalogues">Supplier catalogues</a>' +
-    '<a href="/#categories">Product categories</a><button type="button" data-open-comparison>Compare products</button><a href="/orders">Order history</a></section>' +
+    '<a href="/#categories">Product categories</a><button type="button" data-open-comparison>Compare products</button><button type="button" data-project-lists>Project lists</button><a href="/orders">Order history</a></section>' +
     '<section class="mobile-menu-group" aria-label="Support">' +
     '<a href="/contact">Contact &amp; support</a><a href="/about">About MMK</a>' +
     '<button data-mobile-share>Share MMK Enterprises</button></section>' +
@@ -265,8 +267,13 @@ function updateTabs() {
 function installInteractions() {
   document.addEventListener('click', (event) => {
     if (!(event.target instanceof Element)) return;
-    const target = event.target.closest<HTMLElement>('a[href], button[data-mobile-quote], button[data-mobile-share], button[data-compare], button[data-open-comparison]');
+    const target = event.target.closest<HTMLElement>('a[href], button[data-mobile-quote], button[data-mobile-share], button[data-compare], button[data-open-comparison], button[data-project-lists]');
     if (!target) return;
+    if (target.hasAttribute('data-project-lists')) {
+      document.querySelector<HTMLDialogElement>('.mobile-more[open]')?.close();
+      projectLists.show();
+      return;
+    }
     if (target.hasAttribute('data-open-comparison')) {
       document.querySelector<HTMLDialogElement>('.mobile-more[open]')?.close();
       comparison.show();

@@ -44,7 +44,19 @@ await write('shells/activate.html', auth.replace('{{MODE}}', 'activate'));
 for (const name of ['store', 'manager', 'manager-auth']) {
   let source = replaceOnce(await read(`public/${name}.js`), 'await fetch(path,', 'await window.MMKMobile.fetch(path,');
   if (name === 'store') {
-    source = replaceOnce(source, 'products=config.products;applyShopAppearance', 'products=config.products;window.MMKMobile.comparison.setProducts(products);applyShopAppearance');
+    source = replaceOnce(source, 'products=config.products;applyShopAppearance', 'products=config.products;window.MMKMobile.comparison.setProducts(products);window.MMKMobile.projectLists.setCatalogue(products,showQuickQuoteBuilder);applyShopAppearance');
+    source = replaceOnce(source, 'id="productEnquiry" style="width:100%">', 'id="saveProject" type="button" style="width:100%">Save to project</button><button class="button ghost" id="productEnquiry" style="width:100%">');
+    source = replaceOnce(source, "case'productEnquiry':", "case'saveProject':window.MMKMobile.projectLists.show({id:currentProduct.id,variantId:$('#detailVariant').value,qty:Math.max(1,Math.min(999,Math.trunc(Number($('#detailQty').value))||1))});break;case'productEnquiry':");
+    source = replaceOnce(source, 'function showQuickQuoteBuilder(){', "function showQuickQuoteBuilder(projectName='',projectLines=[]){");
+    source = replaceOnce(source, ' let quoteItems=[];', ` const quoteItems=projectLines.flatMap(({id,variantId,qty})=>{
+  const p=products.find(product=>product.id===id);
+  if(!p)return [];
+  const vars=p.variants?.length?p.variants:[{id:'default',label:'Standard',price:p.price}];
+  const v=vars.find(variant=>variant.id===variantId);
+  if(!v)return [];
+  return [{id,name:p.name,variantId,variantLabel:v.label,qty,unitPaise:p.pricePending?0:Math.round((v.price??p.price)*100),pricePending:Boolean(p.pricePending)}];
+ });`);
+    source = replaceOnce(source, " noteInput.addEventListener('input',renderQuote);", " noteInput.value=projectName;noteInput.addEventListener('input',renderQuote);");
     source = replaceOnce(source, "Explore ↗</a></div><div class=\"availability\"><span class=\"dot\"></span>${p.stockConfirmed?",
       "Explore ↗</a></div><button type=\"button\" class=\"product-compare\" data-compare=\"${E(p.id)}\" aria-pressed=\"false\">Compare</button><div class=\"availability\"><span class=\"dot\"></span>${p.stockConfirmed?");
     source = replaceOnce(source, "$('#loadMore').hidden=visibleCount>=list.length;", "window.MMKMobile.comparison.sync();$('#loadMore').hidden=visibleCount>=list.length;");
