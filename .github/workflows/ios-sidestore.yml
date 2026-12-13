@@ -27,13 +27,11 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: mobile/package-lock.json
-      - name: Install shared source dependencies
-        run: corepack pnpm install --frozen-lockfile
       - name: Build and sync web assets
         working-directory: mobile
         run: |
           npm ci
-          MMK_PRODUCT_AI=0 npm run build
+          npm run build
           npx --no-install cap sync ios
       - name: Archive for a physical iOS device
         working-directory: mobile

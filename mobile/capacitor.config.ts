@@ -6,19 +6,21 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   loggingBehavior: 'none',
   server: {
-    hostname: 'localhost',
+    url: 'https://mmkenterprises.in',
+    cleartext: false,
     androidScheme: 'https',
-    iosScheme: 'capacitor',
+    errorPath: 'offline.html',
+    allowNavigation: ['mmkenterprises.in', 'www.mmkenterprises.in'],
   },
   android: { allowMixedContent: false, webContentsDebuggingEnabled: false },
   ios: { webContentsDebuggingEnabled: false },
   plugins: {
+    SystemBars: { insetsHandling: 'disable' },
     SplashScreen: {
-      launchAutoHide: false,
-      backgroundColor: '#000000',
+      launchAutoHide: true,
+      backgroundColor: '#1B2138',
       showSpinner: false,
     },
-    PushNotifications: { presentationOptions: ['badge', 'sound', 'alert'] },
   },
 };
 
