@@ -162,3 +162,82 @@ body{background:radial-gradient(ellipse at 12% 8%,rgba(41,151,255,.11),transpare
   .qp-savings{margin-top:6px;padding-top:6px;border-top:1px dashed #d2d2d7;font-size:10px;color:#0071e3;font-weight:600;display:flex;justify-content:space-between}
   .qp-sign{margin-top:24px;display:flex;justify-content:space-between;font-size:10px;color:#6e6e73;border-top:1px solid #e5e5ea;padding-top:10px;break-inside:avoid}
 }
+
+
+/* Explicit dark palette for Store Manager; avoid partial WebView auto-darkening.
+   Screen-only so quotation printing and light mode retain their original styles. */
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --ink: #edf4fa;
+    --muted: #b4c5d3;
+    --line: #526879;
+    --deep: #a8d9ee;
+    --white: #edf4fa;
+  }
+  body { background: #111a24 !important; color: var(--ink); }
+  .manager-topbar, .surface, .stat-card, .welcome-panel, .quote-list-pane,
+  .quote-editor-pane, .quote-summary-card, .quote-counter-box, .catalogue-card,
+  .order-card, .lead-card, .table-wrap, dialog, .auth-card {
+    background: #1c2936 !important; color: var(--ink);
+    border-color: var(--line) !important; box-shadow: none !important;
+  }
+  .manager-topbar h1, .table-product b, .lead-head strong,
+  .quote-summary-row.total, .quote-counter-box b, .q-disp-label {
+    color: var(--ink);
+  }
+  .table-product small, .lead-head span, .manager-footer, .small-copy,
+  .stat-card small, .product-table th, .overline {
+    color: var(--muted) !important;
+  }
+  .product-table th, .quote-items-table th {
+    background: #293b4b; color: var(--muted);
+  }
+  .product-table td, .quote-items-table td { border-color: #405465; }
+  .product-table tbody tr:hover { background: #26394a; }
+  .text-button, .inline-button, em { color: #a8d9ee; }
+  .danger-text, .quote-remove-btn { color: #ffb4ad; }
+  .mode-pill, .menu-button, .secondary, .edit-button, .quick-pill,
+  .quote-freq-chip, .quick-chips button, .quote-filter-tabs button,
+  .q-disp-pills button, .quote-disc-row button, .editor-chip {
+    background: #293b4b !important; color: #edf4fa !important;
+    border-color: #71899b !important; box-shadow: none !important;
+  }
+  .primary, button.primary, .quote-filter-tabs button[aria-pressed="true"],
+  .q-disp-pills button[aria-pressed="true"], .mode-pill[aria-pressed="true"] {
+    background: #175b9c !important; color: #fff !important;
+    border-color: #83baf0 !important;
+  }
+  .manager-sidebar.open ~ .manager-main .manager-topbar .menu-button {
+    background: #293b4b;
+  }
+  input:not([type=checkbox]):not([type=radio]), textarea, select, .search-input {
+    background: #233443 !important; color: var(--ink) !important;
+    border-color: #71899b !important; box-shadow: none !important;
+  }
+  .search-input input { background: transparent !important; }
+  input::placeholder, textarea::placeholder { color: #b4c5d3; opacity: 1; }
+  .search-input > span { color: var(--muted); }
+  .badge, .notice, .quote-pill, .q-balance-pill.settled {
+    background: #203e37; color: #b8f2d8; border-color: #649b87;
+  }
+  .badge.draft, .quick-pill.active, .q-balance-pill {
+    background: #49391f !important; color: #ffe1a0 !important; border-color: #b08a47 !important;
+  }
+  .badge.hidden { background: #334454; color: #d7e2eb; border-color: #71899b; }
+  .notice.error-notice, .quote-pill.expired { background: #492b30; color: #ffc5bd; border-color: #b77879; }
+  .quote-pill.sent { background: #233e60; color: #c6e0ff; }
+  .quote-pill.approved { background: #203e37; color: #b8f2d8; }
+  .quote-list-item, .quote-cat-results, .quote-items-wrap, .quote-dispatch-bar,
+  .lead-note, .editor-diff > div, .editor-diff > div + div, .editor-status,
+  .editor-mode-switch { background: #233443; color: var(--ink); border-color: var(--line); }
+  .quote-list-item:hover, .quote-list-item[aria-current="true"], .quote-cat-row:hover {
+    background: #30465a; border-color: #83baf0;
+  }
+  .quote-list-item small, .editor-diff span, .q-disp-field { color: var(--muted); }
+  .auth-brand, .auth-intro h1, .auth-benefits li { color: var(--ink) !important; }
+  .auth-brand small, .auth-intro > p, .auth-footer { color: var(--muted) !important; }
+  .auth-intro h1 em, .auth-intro .text-button { color: #a8d9ee !important; }
+  button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible,
+  select:focus-visible, summary:focus-visible { outline-color: #a8d9ee; }
+}
