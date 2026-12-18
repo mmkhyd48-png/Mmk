@@ -1,0 +1,145 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['mobile-v*']
+  pull_request:
+    paths: ['mobile/**', '.github/workflows/android-release.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      signed: ${{ steps.signing.outputs.signed }}
+      version: ${{ steps.version.outputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build and test the shell
+        working-directory: mobile
+        run: |
+          npm ci
+          npm run build
+          npm test
+          npx --no-install cap sync android
+      - name: Read APK version
+        id: version
+        shell: bash
+        run: |
+          code=$(awk '$1 == "versionCode" {print $2}' mobile/android/app/build.gradle)
+          name=$(awk '$1 == "versionName" {gsub(/"/,"",$2); print $2}' mobile/android/app/build.gradle)
+          [[ "$code" =~ ^[0-9]+$ && "$name" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "mobile-v$name" ]]; then
+            echo 'The tag must match mobile-v followed by the Android versionName.'
+            exit 1
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+      - name: Prepare release signing
+        id: signing
+        if: github.event_name != 'pull_request'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MMK_ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.MMK_ANDROID_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.MMK_ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.MMK_ANDROID_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          if [[ -z "$KEYSTORE_BASE64" || -z "$STORE_PASSWORD" || -z "$KEY_ALIAS" || -z "$KEY_PASSWORD" ]]; then
+            echo 'Release signing is unavailable. Building a debug artifact.'
+            echo 'signed=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/mmk-release.keystore"
+          echo 'signed=true' >> "$GITHUB_OUTPUT"
+      - name: Assemble signed APK
+        if: steps.signing.outputs.signed == 'true'
+        working-directory: mobile/android
+        env:
+          MMK_ANDROID_KEYSTORE: ${{ runner.temp }}/mmk-release.keystore
+          MMK_ANDROID_STORE_PASSWORD: ${{ secrets.MMK_ANDROID_STORE_PASSWORD }}
+          MMK_ANDROID_KEY_ALIAS: ${{ secrets.MMK_ANDROID_KEY_ALIAS }}
+          MMK_ANDROID_KEY_PASSWORD: ${{ secrets.MMK_ANDROID_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon :app:assembleRelease
+      - name: Assemble debug APK
+        if: steps.signing.outputs.signed != 'true'
+        working-directory: mobile/android
+        run: ./gradlew --no-daemon :app:assembleDebug
+      - name: Package signed release assets
+        if: steps.signing.outputs.signed == 'true'
+        env:
+          APK_VERSION_CODE: ${{ steps.version.outputs.code }}
+          APK_VERSION_NAME: ${{ steps.version.outputs.name }}
+        shell: bash
+        run: |
+          mkdir release-assets
+          cp mobile/android/app/build/outputs/apk/release/app-release.apk release-assets/MMK-Enterprises.apk
+          cd release-assets
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/apksigner" verify --print-certs MMK-Enterprises.apk
+          package=$("$tools/aapt2" dump badging MMK-Enterprises.apk | sed -n '1p')
+          [[ "$package" == *"name='in.mmkenterprises.app'"* ]]
+          [[ "$package" == *"versionCode='$APK_VERSION_CODE'"* ]]
+          [[ "$package" == *"versionName='$APK_VERSION_NAME'"* ]]
+          sha256sum MMK-Enterprises.apk > MMK-Enterprises.apk.sha256
+          printf '{"versionCode":%s}\n' "$APK_VERSION_CODE" > android-update.json
+      - uses: actions/upload-artifact@v4
+        if: steps.signing.outputs.signed == 'true'
+        with:
+          name: mmk-android-release
+          path: release-assets/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: steps.signing.outputs.signed != 'true'
+        with:
+          name: MMK-Enterprises-Android-debug
+          path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Delete temporary keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/mmk-release.keystore"
+
+  publish:
+    needs: build
+    if: github.event_name != 'pull_request' && needs.build.outputs.signed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mmk-android-release
+      - name: Publish APK on GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK_VERSION_NAME: ${{ needs.build.outputs.version }}
+        shell: bash
+        run: |
+          sha256sum -c MMK-Enterprises.apk.sha256
+          options=(--target "$GITHUB_SHA")
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            options+=(--verify-tag)
+          fi
+          gh release create "mobile-v$APK_VERSION_NAME" \
+            MMK-Enterprises.apk MMK-Enterprises.apk.sha256 android-update.json \
+            --repo "$GITHUB_REPOSITORY" "${options[@]}" \
+            --title "MMK Enterprises Android $APK_VERSION_NAME" \
+            --notes "Hosted Android shell built from $GITHUB_SHA."

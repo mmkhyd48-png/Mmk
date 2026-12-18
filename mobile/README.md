@@ -1,79 +1,27 @@
-# MMK Enterprises mobile
+# MMK Enterprises hosted mobile shell
 
-Android application ID and iOS bundle ID are both `in.mmkenterprises.app`. Capacitor provides the native containers. TypeScript supplies the device integration. The build packages the original showroom, configurator, catalogue images and staff UI locally. It copies shared sources from the parent checkout, so changes to the website do not require maintaining a second catalogue or duplicating business logic.
+Android 2.0.0 (version code 14) opens [mmkenterprises.in](https://mmkenterprises.in) directly in Capacitor. The storefront, BOQ and Store Manager use the same HTTPS origin, sessions and CSRF protection as the live browser. Website changes reach the app when the live page reloads. Native changes still require an APK update.
+
+The build packages a local offline page with retry, WhatsApp and call actions. Native Android file inputs support JPEG camera capture where accepted, document selection for images and PDFs, and multiple selection where requested. HTTPS links outside the two MMK hosts and supported contact schemes open externally. The Android back button traverses WebView history. Old bundled-only features, including on-device AI and locally stored Project Lists, are not shipped by this shell. Features present on the live site remain available when online.
 
 ## Build and test
 
-Use Node.js 22.13 or newer and install the pinned root and mobile dependencies.
+Use Node.js 24, JDK 21 and the Android SDK with Platform 36 and Build Tools 36.0.0. Configure `ANDROID_HOME` and `JAVA_HOME` as needed.
 
-```sh
-pnpm install --frozen-lockfile
+```bash
 cd mobile
-ONNXRUNTIME_NODE_INSTALL_CUDA=skip npm ci
+npm ci
 npm run build
-npx playwright-core install chromium
 npm test
-```
-
-Set `CHROMIUM_PATH` if using an existing Chromium executable. The browser tests use the real store API logic with a disposable SQLite database and a local owner account. The browser preview runs against a bundled offline snapshot. Run `npm run build && npm run preview` from this directory to open it on port 3000.
-
-## Android
-
-Install JDK 21, Android SDK Platform 36, Android SDK Build-Tools 35.0.0 and SDK Platform-Tools. Set `JAVA_HOME` and `ANDROID_HOME`, then accept the Android SDK licences.
-
-```sh
 npm run android:debug
-adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -a android.intent.action.VIEW -d 'mmkenterprises://app/#studio' in.mmkenterprises.app
 ```
 
-In Windows PowerShell, run `npm run build` and `npx cap sync android`, then from `android/` run `.\gradlew.bat assembleDebug` or `.\gradlew.bat bundleRelease`.
+The debug APK is at `android/app/build/outputs/apk/debug/app-debug.apk`. For a phone smoke test, start online, sign in at `/admin`, open Products, choose a photo from camera and gallery, and verify the session survives regular navigation. Check `/boq` image/PDF selection, cancellation, back navigation, WhatsApp and dialing. Relaunch with the network off to exercise the offline page, then reconnect and retry. Test with authorized staff credentials and safe test data.
 
-The project sets Android 8.0 (API 26) as its minimum SDK. Use a device with an up-to-date Android System WebView. The Android project targets API 36 and opts into the newer back dispatcher. The app closes open dialogs and the bag before navigating back.
+## Release
 
-For a Play Store bundle, set `MMK_ANDROID_KEYSTORE` to the absolute path of the upload keystore. Supply `MMK_ANDROID_STORE_PASSWORD`, `MMK_ANDROID_KEY_ALIAS` and `MMK_ANDROID_KEY_PASSWORD` through the local shell or CI secret store. Run `npm run android:bundle`. The signed AAB is written to `android/app/build/outputs/bundle/release/app-release.aab`. With all four variables unset, the AAB is unsigned. Increment `versionCode` in `android/app/build.gradle` before publishing a new release.
+The **Android APK** GitHub Actions workflow creates a debug artifact on mobile pull requests and whenever signing secrets are incomplete. Download it from the workflow run’s **Artifacts** section. Signed builds from a manual run or a tag matching `mobile-v<versionName>` publish the APK, its SHA-256 file and `android-update.json` to GitHub Releases.
 
-### Updates for the GitHub APK
+Configure `MMK_ANDROID_KEYSTORE_BASE64`, `MMK_ANDROID_STORE_PASSWORD`, `MMK_ANDROID_KEY_ALIAS`, and `MMK_ANDROID_KEY_PASSWORD` as Actions secrets. For local signed builds, supply the matching passwords and alias plus `MMK_ANDROID_KEYSTORE` as a keystore file path, sync Android, then run `./gradlew :app:assembleRelease` from `mobile/android`. Preserve the existing signing certificate for in-place upgrades. A differently signed APK cannot replace an existing install using the same package ID. The legacy 1.x in-app updater points to the old distribution branch, so direct users to the new GitHub Release for 2.0.0.
 
-Android users can open **More → Check for updates**. When a newer build is available, **Download Android update** opens the GitHub download. Android asks the user to confirm installation.
-
-Publish the signed `MMK-Enterprises-debug.apk` and `android-update.json` together on the `mobile-downloads` branch in `mmkhyd48-png/Mmk`. Set the JSON file's `versionCode` to the APK's integer Android version code. Keep the application ID and signing key the same for in-place upgrades.
-
-### On-device product drafts
-
-On Android, sign in as the owner and open **Product Assistant** in the Store Manager menu. Select a product or keep **New product**, paste labelled supplier details, and choose **Draft description**. Choose **Continue to product editor** to transfer the details and reviewed draft. Review and edit the text, then apply it to the editor and save the product separately.
-
-First use downloads about 181 MB of model weights over HTTPS. The app uses [SmolLM2-135M-Instruct ONNX](https://huggingface.co/onnx-community/SmolLM2-135M-Instruct-ONNX) with a pinned revision and runs it inside an Android WebView worker using ONNX Runtime Web. The model can generate offline while its files remain in the device cache. Saving the product requires a connection to the store.
-
-### Product photos from the web
-
-In the Android owner editor, open **Find a product photo online**. Search using the product name, brand and model, then copy a direct HTTPS link to a manufacturer or supplier image you have permission to use. Preview the photo and confirm the model and colour before choosing **Add this photo**. If the image host blocks direct imports, save the photo in the browser and pick it from **Add photos**. The existing upload and product save flows apply.
-
-## iOS
-
-Build on macOS with Xcode 26 or later and the iOS SDK. The app deployment target is iOS 16.4. From `mobile/`:
-
-```sh
-npm run build
-npx cap sync ios
-npx cap open ios
-```
-
-In Xcode, select the App target, select your Apple Developer team and verify the `in.mmkenterprises.app` bundle identifier. Choose a device target, run **Product → Archive**, and export through Organizer. Choose **Ad Hoc** for devices included in the provisioning profile, or **App Store Connect** for distribution. For command-line export from a signed archive, use a distribution-specific `ExportOptions.plist` generated by Xcode.
-
-```sh
-xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
-  -destination 'generic/platform=iOS' -archivePath "$PWD/artifacts/MMK.xcarchive" archive
-xcodebuild -exportArchive -archivePath "$PWD/artifacts/MMK.xcarchive" \
-  -exportOptionsPlist /absolute/path/to/ExportOptions.plist -exportPath "$PWD/artifacts/ios"
-```
-
-Choose the team in Xcode or set `DEVELOPMENT_TEAM` in the archive environment or arguments. A simulator build can exercise the UI and APIs, and a device profile is required for an installable IPA.
-
-## Backend, offline use and device integration
-
-- The mobile app uses the existing HTTPS routes at `mmkenterprises.in`. The Android HTTP transport uses the native cookie store and the iOS transport uses Foundation's cookie storage. Staff sessions and CSRF tokens retain the server's existing lifetimes and permissions. Mobile never stores an auth token in JavaScript storage. The privileged shell loads only after `/api/admin/auth/me` succeeds and all reads and writes are checked again by the server.
-- The app stores the last successful public catalogue locally and carries a repository snapshot for first launch. It fetches authoritative bag and order state from the backend. The app edition is enquiry-first and keeps checkout off. The website retains its server-controlled payment configuration.
-- Native PDFs can be opened in a viewer and shared via the operating system. Staff PDF files are written to the app cache and old share files expire on a subsequent app launch. Customers can inspect source PDFs and send WhatsApp enquiries. Guest order history is per session.
-- `mmkenterprises://app/products/<slug>`, `mmkenterprises://app/#studio` and `mmkenterprises://app/admin/activate#token=…` open supported local routes. To claim production HTTPS links, verify the release app on the domain using Android Digital Asset Links and Apple's associated domains and association file. Keep staff bootstrap on the server.
-- The native push plugin and notification tap routing are installed. Production push needs the Firebase Android configuration, an Apple Push Notifications capability with an APNs-enabled profile and a server-side device registration and delivery service. The current build does not request notification permission or register devices with a server.
+The shared Capacitor config also points future iOS builds at the live site. iOS archiving and device verification require macOS and Xcode and are outside this Android release.
