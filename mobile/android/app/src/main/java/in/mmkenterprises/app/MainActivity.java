@@ -10,6 +10,7 @@ import android.os.Bundle;
 import android.provider.MediaStore;
 import android.view.View;
 import android.webkit.ValueCallback;
+import android.webkit.CookieManager;
 import android.webkit.WebChromeClient.FileChooserParams;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -36,6 +37,7 @@ import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 public class MainActivity extends BridgeActivity {
+    private final CatalogueDownloads catalogueDownloads = new CatalogueDownloads(this);
     private static final String CAMERA_DIRECTORY = "mmk-camera";
     private static final int CAMERA_GRANTS =
         Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
@@ -56,6 +58,10 @@ public class MainActivity extends BridgeActivity {
         WebView webView = getBridge().getWebView();
         configureBars(webView);
         webView.getSettings().setSupportMultipleWindows(false);
+        webView.setDownloadListener((url, userAgent, disposition, mime, size) -> {
+            Uri uri = Uri.parse(url);
+            if (CatalogueDownloads.isPrivatePdf(uri)) openCataloguePdf(uri);
+        });
         getBridge().setWebViewClient(new BridgeWebViewClient(getBridge()) {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
@@ -68,6 +74,10 @@ public class MainActivity extends BridgeActivity {
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 if (!request.isForMainFrame()) return false;
                 Uri uri = request.getUrl();
+                if ("GET".equals(request.getMethod()) && CatalogueDownloads.isPrivatePdf(uri)) {
+                    openCataloguePdf(uri);
+                    return true;
+                }
                 String scheme = uri.getScheme();
                 if ("https".equals(scheme)) {
                     if (isStoreUrl(uri) || uri.toString().equals(getBridge().getErrorUrl())) {
@@ -103,6 +113,10 @@ public class MainActivity extends BridgeActivity {
             }
         });
         pruneCameraCache();
+    }
+
+    private void openCataloguePdf(Uri uri) {
+        catalogueDownloads.open(uri, CookieManager.getInstance().getCookie(uri.toString()));
     }
 
     private void configureBars(WebView webView) {
@@ -260,6 +274,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onDestroy() {
+        catalogueDownloads.close();
         if (choosingFile) finishFileSelection(null, false);
         super.onDestroy();
     }

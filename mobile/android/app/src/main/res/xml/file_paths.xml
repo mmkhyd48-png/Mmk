@@ -2,4 +2,5 @@
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <cache-path name="mmk_shared" path="mmk-shared/" />
     <cache-path name="camera_uploads" path="mmk-camera/" />
+    <cache-path name="catalogue_pdfs" path="mmk-catalogue-pdfs/" />
 </paths>
