@@ -10,8 +10,8 @@ import android.os.Bundle;
 import android.provider.MediaStore;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.PopupMenu;
-import android.widget.TextView;
+import android.widget.Button;
+import android.widget.LinearLayout;
 import android.webkit.ValueCallback;
 import android.webkit.CookieManager;
 import android.webkit.WebChromeClient.FileChooserParams;
@@ -24,6 +24,7 @@ import androidx.activity.result.ActivityResult;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.core.content.ContextCompat;
+import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.core.content.FileProvider;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -61,7 +62,7 @@ public class MainActivity extends BridgeActivity {
 
         WebView webView = getBridge().getWebView();
         configureBars(webView);
-        installAppMenu(webView);
+        installAppNavigation(webView);
         webView.getSettings().setSupportMultipleWindows(false);
         webView.setDownloadListener((url, userAgent, disposition, mime, size) -> {
             Uri uri = Uri.parse(url);
@@ -124,37 +125,33 @@ public class MainActivity extends BridgeActivity {
         catalogueDownloads.open(uri, CookieManager.getInstance().getCookie(uri.toString()));
     }
 
-    private void installAppMenu(WebView webView) {
+    private void installAppNavigation(WebView webView) {
         ViewGroup container = (ViewGroup) webView.getParent();
-        int height = Math.round(48 * getResources().getDisplayMetrics().density);
+        int height = Math.round(56 * getResources().getDisplayMetrics().density);
         ViewGroup.MarginLayoutParams webLayout = (ViewGroup.MarginLayoutParams) webView.getLayoutParams();
-        webLayout.topMargin += height;
+        webLayout.bottomMargin += height;
         webView.setLayoutParams(webLayout);
 
-        TextView menu = new TextView(this);
-        menu.setText("MMK Enterprises   ⋮");
-        menu.setContentDescription("MMK Enterprises app menu");
-        menu.setTextSize(16);
-        menu.setGravity(android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.END);
-        menu.setPadding(0, 0, Math.round(16 * getResources().getDisplayMetrics().density), 0);
-        menu.setTextColor(android.graphics.Color.WHITE);
-        menu.setBackgroundColor(ContextCompat.getColor(this, R.color.mmk_stage));
-        menu.setFocusable(true);
-        container.addView(menu, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height));
-        menu.setOnClickListener(anchor -> {
-            PopupMenu popup = new PopupMenu(this, anchor, android.view.Gravity.END);
-            popup.getMenu().add(0, 1, 0, "Store Manager sign-in");
-            popup.getMenu().add(0, 2, 1, "Check for updates");
-            popup.setOnMenuItemClickListener(item -> {
-                if (item.getItemId() == 1) {
-                    webView.loadUrl("https://mmkenterprises.in/admin");
-                } else {
-                    checkForUpdates();
-                }
-                return true;
-            });
-            popup.show();
-        });
+        LinearLayout navigation = new LinearLayout(this);
+        navigation.setBackgroundColor(ContextCompat.getColor(this, R.color.mmk_stage));
+        addNavigationButton(navigation, "Shop", () -> webView.loadUrl("https://mmkenterprises.in/"));
+        addNavigationButton(navigation, "Admin", () -> webView.loadUrl("https://mmkenterprises.in/admin"));
+        addNavigationButton(navigation, "Updates", this::checkForUpdates);
+
+        CoordinatorLayout.LayoutParams layout = new CoordinatorLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, height
+        );
+        layout.gravity = android.view.Gravity.BOTTOM;
+        container.addView(navigation, layout);
+    }
+
+    private void addNavigationButton(LinearLayout navigation, String label, Runnable action) {
+        Button button = new Button(this, null, android.R.attr.borderlessButtonStyle);
+        button.setAllCaps(false);
+        button.setText(label);
+        button.setTextColor(android.graphics.Color.WHITE);
+        button.setOnClickListener(view -> action.run());
+        navigation.addView(button, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
     }
 
     private void checkForUpdates() {
