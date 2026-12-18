@@ -1,8 +1,5 @@
 package in.mmkenterprises.app;
 
-import android.content.ActivityNotFoundException;
-import android.content.ClipData;
-import android.content.Intent;
 import android.net.Uri;
 import android.widget.Toast;
 import androidx.core.content.FileProvider;
@@ -42,6 +39,14 @@ final class CatalogueDownloads {
             path.matches("/api/admin/catalogues/[a-z0-9-]+/download");
     }
 
+    static boolean isCataloguePdf(Uri uri) {
+        return isPrivatePdf(uri) || isStoreOrigin(uri) && isPublicPdfPath(uri.getEncodedPath());
+    }
+
+    private static boolean isPublicPdfPath(String path) {
+        return path != null && path.matches("/catalogues/[a-z0-9-]+\\.pdf");
+    }
+
     void open(Uri uri, String cookies) {
         if (downloading || executor.isShutdown()) return;
         downloading = true;
@@ -77,7 +82,7 @@ final class CatalogueDownloads {
                 Uri target = Uri.parse(new URL(connection.getURL(), location).toString());
                 String path = target.getEncodedPath();
                 if (!isStoreOrigin(target) || !uri.getHost().equals(target.getHost()) ||
-                    path == null || !path.matches("/catalogues/[a-z0-9-]+\\.pdf")) throw new IOException();
+                    !isPublicPdfPath(path)) throw new IOException();
                 return download(target, null, false);
             }
             String type = connection.getContentType();
@@ -133,14 +138,7 @@ final class CatalogueDownloads {
             return;
         }
         Uri uri = FileProvider.getUriForFile(activity, activity.getPackageName() + ".fileprovider", file);
-        Intent intent = new Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/pdf");
-        intent.setClipData(ClipData.newRawUri("MMK catalogue", uri));
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        try {
-            activity.startActivity(intent);
-        } catch (ActivityNotFoundException e) {
-            message("Install a PDF viewer to open this catalogue.");
-        }
+        activity.showPdfReview(uri, null, file::delete);
     }
 
     private void message(String message) {

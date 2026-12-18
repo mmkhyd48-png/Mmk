@@ -50,6 +50,8 @@ public class MainActivity extends BridgeActivity {
     private File cameraFile;
     private Uri cameraUri;
     private boolean choosingFile;
+    private boolean reviewCatalogueUpload;
+    private PdfReview pdfReview;
     private boolean checkingUpdates;
     private final ActivityResultLauncher<Intent> fileLauncher = registerForActivityResult(
         new ActivityResultContracts.StartActivityForResult(), this::onFileResult
@@ -66,7 +68,7 @@ public class MainActivity extends BridgeActivity {
         webView.getSettings().setSupportMultipleWindows(false);
         webView.setDownloadListener((url, userAgent, disposition, mime, size) -> {
             Uri uri = Uri.parse(url);
-            if (CatalogueDownloads.isPrivatePdf(uri)) openCataloguePdf(uri);
+            if (CatalogueDownloads.isCataloguePdf(uri)) openCataloguePdf(uri);
         });
         getBridge().setWebViewClient(new BridgeWebViewClient(getBridge()) {
             @Override
@@ -80,7 +82,7 @@ public class MainActivity extends BridgeActivity {
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 if (!request.isForMainFrame()) return false;
                 Uri uri = request.getUrl();
-                if ("GET".equals(request.getMethod()) && CatalogueDownloads.isPrivatePdf(uri)) {
+                if ("GET".equals(request.getMethod()) && CatalogueDownloads.isCataloguePdf(uri)) {
                     openCataloguePdf(uri);
                     return true;
                 }
@@ -107,7 +109,7 @@ public class MainActivity extends BridgeActivity {
                     callback.onReceiveValue(null);
                     return true;
                 }
-                chooseFiles(callback, params);
+                chooseFiles(callback, params, Uri.parse(view.getUrl()));
                 return true;
             }
         });
@@ -122,9 +124,15 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void openCataloguePdf(Uri uri) {
-        catalogueDownloads.open(uri, CookieManager.getInstance().getCookie(uri.toString()));
+        String cookies = CatalogueDownloads.isPrivatePdf(uri) ? CookieManager.getInstance().getCookie(uri.toString()) : null;
+        catalogueDownloads.open(uri, cookies);
     }
 
+    void showPdfReview(Uri uri, Runnable useFile, Runnable cancelled) {
+        if (pdfReview != null) pdfReview.dismiss();
+        pdfReview = new PdfReview(this, uri, useFile, cancelled);
+        pdfReview.show();
+    }
     private void installAppNavigation(WebView webView) {
         ViewGroup container = (ViewGroup) webView.getParent();
         int height = Math.round(56 * getResources().getDisplayMetrics().density);
@@ -258,7 +266,7 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    private void chooseFiles(ValueCallback<Uri[]> callback, FileChooserParams params) {
+    private void chooseFiles(ValueCallback<Uri[]> callback, FileChooserParams params, Uri page) {
         fileCallback = callback;
         choosingFile = true;
         Set<String> types = new LinkedHashSet<>();
@@ -280,6 +288,8 @@ public class MainActivity extends BridgeActivity {
             types.add("image/*");
             types.add("application/pdf");
         }
+        reviewCatalogueUpload = "/admin".equals(page.getPath()) &&
+            types.size() == 1 && types.contains("application/pdf");
         Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE);
         picker.setType(types.size() == 1 ? types.iterator().next() : "*/*");
         if (types.size() > 1) picker.putExtra(Intent.EXTRA_MIME_TYPES, types.toArray(new String[0]));
@@ -343,7 +353,12 @@ public class MainActivity extends BridgeActivity {
                 }
             }
         }
-        finishFileSelection(selected.isEmpty() ? null : selected.toArray(new Uri[0]), false);
+        Uri[] files = selected.isEmpty() ? null : selected.toArray(new Uri[0]);
+        if (reviewCatalogueUpload && files != null && files.length == 1) {
+            showPdfReview(files[0], () -> finishFileSelection(files, false), () -> finishFileSelection(null, false));
+        } else {
+            finishFileSelection(files, false);
+        }
     }
 
     private void addFileUri(Set<Uri> selected, Uri uri) {
@@ -359,6 +374,7 @@ public class MainActivity extends BridgeActivity {
         cameraUri = null;
         cameraFile = null;
         choosingFile = false;
+        reviewCatalogueUpload = false;
         ValueCallback<Uri[]> callback = fileCallback;
         fileCallback = null;
         if (callback != null) callback.onReceiveValue(files);
@@ -375,6 +391,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onDestroy() {
+        if (pdfReview != null) pdfReview.dismiss();
         catalogueDownloads.close();
         if (choosingFile) finishFileSelection(null, false);
         super.onDestroy();
