@@ -41,6 +41,6 @@ test('the built web directory has only the launcher and offline actions', async 
 test('Android update metadata and checkout identity are maintained', async () => {
   const gradle = await read('android/app/build.gradle');
   assert.match(gradle, /applicationId "in\.mmkenterprises\.app"/);
-  assert.match(gradle, /versionCode 15\b/);
-  assert.match(gradle, /versionName "2\.0\.1"/);
+  assert.match(gradle, /versionCode 16\b/);
+  assert.match(gradle, /versionName "2\.0\.2"/);
 });

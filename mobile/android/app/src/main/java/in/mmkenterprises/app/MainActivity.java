@@ -9,6 +9,9 @@ import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.PopupMenu;
+import android.widget.TextView;
 import android.webkit.ValueCallback;
 import android.webkit.CookieManager;
 import android.webkit.WebChromeClient.FileChooserParams;
@@ -46,6 +49,7 @@ public class MainActivity extends BridgeActivity {
     private File cameraFile;
     private Uri cameraUri;
     private boolean choosingFile;
+    private boolean checkingUpdates;
     private final ActivityResultLauncher<Intent> fileLauncher = registerForActivityResult(
         new ActivityResultContracts.StartActivityForResult(), this::onFileResult
     );
@@ -57,6 +61,7 @@ public class MainActivity extends BridgeActivity {
 
         WebView webView = getBridge().getWebView();
         configureBars(webView);
+        installAppMenu(webView);
         webView.getSettings().setSupportMultipleWindows(false);
         webView.setDownloadListener((url, userAgent, disposition, mime, size) -> {
             Uri uri = Uri.parse(url);
@@ -117,6 +122,105 @@ public class MainActivity extends BridgeActivity {
 
     private void openCataloguePdf(Uri uri) {
         catalogueDownloads.open(uri, CookieManager.getInstance().getCookie(uri.toString()));
+    }
+
+    private void installAppMenu(WebView webView) {
+        ViewGroup container = (ViewGroup) webView.getParent();
+        int height = Math.round(48 * getResources().getDisplayMetrics().density);
+        ViewGroup.MarginLayoutParams webLayout = (ViewGroup.MarginLayoutParams) webView.getLayoutParams();
+        webLayout.topMargin += height;
+        webView.setLayoutParams(webLayout);
+
+        TextView menu = new TextView(this);
+        menu.setText("MMK Enterprises   ⋮");
+        menu.setContentDescription("MMK Enterprises app menu");
+        menu.setTextSize(16);
+        menu.setGravity(android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.END);
+        menu.setPadding(0, 0, Math.round(16 * getResources().getDisplayMetrics().density), 0);
+        menu.setTextColor(android.graphics.Color.WHITE);
+        menu.setBackgroundColor(ContextCompat.getColor(this, R.color.mmk_stage));
+        menu.setFocusable(true);
+        container.addView(menu, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height));
+        menu.setOnClickListener(anchor -> {
+            PopupMenu popup = new PopupMenu(this, anchor, android.view.Gravity.END);
+            popup.getMenu().add(0, 1, 0, "Store Manager sign-in");
+            popup.getMenu().add(0, 2, 1, "Check for updates");
+            popup.setOnMenuItemClickListener(item -> {
+                if (item.getItemId() == 1) {
+                    webView.loadUrl("https://mmkenterprises.in/admin");
+                } else {
+                    checkForUpdates();
+                }
+                return true;
+            });
+            popup.show();
+        });
+    }
+
+    private void checkForUpdates() {
+        if (checkingUpdates) return;
+        checkingUpdates = true;
+        Toast.makeText(this, "Checking for updates…", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            int version = -1;
+            java.net.HttpURLConnection connection = null;
+            try {
+                connection = (java.net.HttpURLConnection) new java.net.URL(
+                    "https://github.com/mmkhyd48-png/Mmk/releases/latest/download/android-update.json"
+                ).openConnection();
+                connection.setConnectTimeout(8000);
+                connection.setReadTimeout(8000);
+                connection.setUseCaches(false);
+                int status = connection.getResponseCode();
+                if (status == 404) {
+                    version = 0;
+                } else if (status == 200) {
+                    try (java.io.InputStream input = connection.getInputStream()) {
+                        java.io.ByteArrayOutputStream contents = new java.io.ByteArrayOutputStream();
+                        byte[] buffer = new byte[512];
+                        int count;
+                        while ((count = input.read(buffer)) != -1) {
+                            if (contents.size() + count > 4096) throw new IOException("Invalid update metadata");
+                            contents.write(buffer, 0, count);
+                        }
+                        version = new org.json.JSONObject(
+                            new String(contents.toByteArray(), java.nio.charset.StandardCharsets.UTF_8)
+                        ).getInt("versionCode");
+                    }
+                }
+            } catch (IOException | org.json.JSONException ignored) {
+                // The menu reports an unavailable feed on the UI thread.
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+            int available = version;
+            runOnUiThread(() -> showUpdateResult(available));
+        }, "mmk-update-check").start();
+    }
+
+    private void showUpdateResult(int version) {
+        checkingUpdates = false;
+        if (isFinishing() || isDestroyed()) return;
+        long installed;
+        try {
+            installed = androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(
+                getPackageManager().getPackageInfo(getPackageName(), 0)
+            );
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return;
+        }
+        if (version > installed) {
+            new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("MMK update available")
+                .setMessage("Open GitHub Releases to download the new APK.")
+                .setPositiveButton("Open release", (dialog, which) -> openExternal(Intent.ACTION_VIEW,
+                    Uri.parse("https://github.com/mmkhyd48-png/Mmk/releases/latest")))
+                .setNegativeButton("Later", null).show();
+        } else {
+            String message = version < 0 ? "Could not check for updates. Try again."
+                : version == 0 ? "No Android release is published yet." : "You’re up to date.";
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+        }
     }
 
     private void configureBars(WebView webView) {
