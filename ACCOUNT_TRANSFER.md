@@ -37,3 +37,7 @@ Build instructions and limitations: [mobile README](https://github.com/mmkhyd48-
 - [Creative project continuity](https://github.com/mmkhyd48-png/Aura-mp/blob/native/gameplay-controller/CREATIVE_PROJECT_HANDOFF.md).
 
 Account migration cannot automatically transfer deploy credentials, environment variables, databases, cloud connections or private files. Reconnect them via authorized access when needed. No secrets, signing keys or customer records are included in this handoff.
+
+## Durable build copies
+
+Both verified CI binaries are now stored in [transfer/mobile-builds](transfer/mobile-builds/) on this handoff branch, independently of expiring Actions artifacts. These copies are for development/testing, not a release or an assertion of in-place upgrade compatibility.
