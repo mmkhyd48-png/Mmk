@@ -41,3 +41,11 @@ Account migration cannot automatically transfer deploy credentials, environment 
 ## Durable build copies
 
 Both verified CI binaries are now stored in [transfer/mobile-builds](transfer/mobile-builds/) on this handoff branch, independently of expiring Actions artifacts. These copies are for development/testing, not a release or an assertion of in-place upgrade compatibility.
+
+## Live business data and update-feed boundaries (December 31)
+
+A ChatGPT account switch is not a storefront migration: the storefront's own owner and manager authentication is independent of ChatGPT. Do not reset the existing team accounts, relink hosting, or change production without instruction. The GitHub handoff contains code and build files, not live customer or operational records.
+
+The existing owner-only backup route in the source is [Admin → Team → Download store backup](https://mmkenterprises.in/admin#team). Its JSON export covers products, business settings, inventory, and up to the latest 5,000 orders; it contains sensitive customer records and belongs in private storage only. It does not export quotations, team accounts, or the actual uploaded photo/PDF bytes. A complete disaster-recovery backup would require an authorized current database snapshot, the upload store, and validation of a private restore; no live-store backup was taken for this handoff. The deployed backup UI and Netlify-to-GitHub production linkage are unverified; older configuration notes do not establish the current linkage.
+
+At mobile source commit `37e59f7`, Android Updates requests `releases/latest/download/android-update.json` and opens the GitHub release if a newer version exists; it does not itself install the APK. The public release list was reported empty December 31. The older `mobile-downloads` branch is an earlier build (Android 1.9.3, code 13); backups on this handoff branch are not an active update feed. Before any future release, compare the installed Android signing certificate against the intended signing key and test a data-preserving upgrade. Never publish the CI debug artifact as a signed production update.
